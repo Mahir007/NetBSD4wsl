@@ -19,8 +19,9 @@ cp "$ROOT/build/qemu/microvm-wsl.mak" "$SRC/configs/devices/x86_64-softmmu/"
 
 case $PROFILE in
 fast)
-	# QEMU builds with debug info by default.
-	set -- -Doptimization=0 --extra-ldflags=-fuse-ld=mold
+	# QEMU builds with debug info by default. Unoptimised code calls into
+	# libgcc, which the rootfs has no shared copy of.
+	set -- -Doptimization=0 --extra-ldflags='-fuse-ld=mold -static-libgcc'
 	;;
 release)
 	set -- -Doptimization=3 --enable-lto --disable-debug-info \
