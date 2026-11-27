@@ -36,8 +36,29 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+      - name: Version
+        id: version
+        env:
+          INPUT: ${{ inputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          # Development, alpha and beta builds use the fast profile, release
+          # candidates and releases the release profile.
+          case $INPUT in
+          '') version=0.0.0-dev+${SHA::7} profile=fast ;;
+          *-alpha.* | *-beta.*) version=$INPUT+${SHA::7} profile=fast ;;
+          *-*) version=$INPUT+${SHA::7} profile=release ;;
+          *) version=$INPUT profile=release ;;
+          esac
+          {
+            echo "version=$version"
+            echo "profile=$profile"
+            echo "epoch=$(git log -1 --format=%ct)"
+          } >> "$GITHUB_OUTPUT"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
@@ -45,7 +66,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       # NetBSD sets, the live image, QEMU's source, the Alpine packages and
-      # the wsldl downloads, all checked against pinned hashes.
+      # the wsldl downloads, all checked against pinned hashes, with Go's
+      # module and build caches.
       - name: Restore downloads
         uses: actions/cache/restore@v6
         with:
@@ -57,17 +79,19 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: work/out/qemu
-          key: qemu-${{ hashFiles('build/common.sh', 'build/mkqemu.sh', 'build/qemu/**', 'build/apk-build.lock') }}
+          key: qemu-${{ steps.version.outputs.profile }}-${{ hashFiles('build/common.sh', 'build/mkqemu.sh', 'build/qemu/**', 'build/apk-build.lock') }}
       - name: Build
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PROFILE: ${{ steps.version.outputs.profile }}
+          SOURCE_DATE_EPOCH: ${{ steps.version.outputs.epoch }}
           QEMU_CACHED: ${{ steps.qemu.outputs.cache-hit }}
         run: |
+          # The image is the minirootfs of ALPINE_VERSION in build/common.sh,
+          # which build/lock-apk.sh resolves the build's packages on.
           docker run --rm --device /dev/kvm -v "$PWD:/src" -w /src \
-            -e WORK=/src/work -e VERSION -e QEMU_CACHED \
+            -e WORK=/src/work -e VERSION -e PROFILE -e SOURCE_DATE_EPOCH -e QEMU_CACHED \
             alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf sh -euc '
-              apk add --no-cache -q git
-              git config --global --add safe.directory /src
               [ "$QEMU_CACHED" = true ] || sh build/mkqemu.sh
               sh build/mkimage.sh
               sh build/mklauncher.sh
@@ -84,10 +108,15 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: work/out/qemu
-          key: qemu-${{ hashFiles('build/common.sh', 'build/mkqemu.sh', 'build/qemu/**', 'build/apk-build.lock') }}
+          key: qemu-${{ steps.version.outputs.profile }}-${{ hashFiles('build/common.sh', 'build/mkqemu.sh', 'build/qemu/**', 'build/apk-build.lock') }}
       - name: Summarize
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PROFILE: ${{ steps.version.outputs.profile }}
         run: |
           {
+            echo "$VERSION, built with the $PROFILE profile."
+            echo
             echo '| Archive | Size | SHA-256 |'
             echo '|---|---|---|'
             for f in work/out/dist/*.zip work/out/dist/*.wsl; do
@@ -142,17 +171,15 @@ jobs:
       - name: Check the archive
         shell: pwsh
         env:
-          VERSION: ${{ inputs.version }}
-          SHA: ${{ github.sha }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          $expected = if ($env:VERSION) { $env:VERSION } else { "0.0.0-dev+$($env:SHA.Substring(0, 7))" }
           $zip = Get-ChildItem dist/*.zip | Select-Object -First 1
           Expand-Archive $zip.FullName -DestinationPath unpacked
           foreach ($f in 'NetBSD.exe', 'rootfs.tar.gz') {
             if (-not (Test-Path "unpacked/$f")) { throw "$f is missing from $($zip.Name)" }
           }
           $version = (tar -xzOf unpacked/rootfs.tar.gz usr/lib/wsnetbsd/version).Trim()
-          if ($version -ne $expected) { throw "rootfs says $version, expected $expected" }
+          if ($version -ne $env:VERSION) { throw "rootfs says $version, expected $env:VERSION" }
           "rootfs version $version"
           $description = (Get-Item unpacked/NetBSD.exe).VersionInfo.FileDescription
           if ($description -ne 'NetBSD') { throw "NetBSD.exe says it is '$description'" }

@@ -36,14 +36,25 @@ GOVERSIONINFO_VERSION=v1.7.0
 
 DISTRO_NAME=NetBSD
 
-ROOT=$(dirname "$(dirname "$(readlink -f "$0")")")
-# The commit's time, which files in the archives get.
-EPOCH=$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)
-WORK=${WORK:-/var/tmp/wsnetbsd-build}
-DL=$WORK/dl
-
 log() { printf '==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+# fast builds quickly, with no optimisation and full debug info. release is
+# optimised for size and speed, stripped and packed with UPX. CI picks one
+# from the version.
+PROFILE=${PROFILE:-fast}
+case $PROFILE in
+fast | release) ;;
+*) die "PROFILE is $PROFILE, not fast or release" ;;
+esac
+# Both profiles build for x86-64-v3 CPUs, which have AVX2.
+CPU_LEVEL=v3
+
+ROOT=$(dirname "$(dirname "$(readlink -f "$0")")")
+# The time files in the archives get: SOURCE_DATE_EPOCH, or the commit's.
+EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)}
+WORK=${WORK:-/var/tmp/wsnetbsd-build}
+DL=$WORK/dl
 
 # hash_of FILE HASH: prints FILE's SHA-256 or SHA-512, whichever HASH is.
 hash_of() {

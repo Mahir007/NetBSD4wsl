@@ -144,7 +144,20 @@ sh build/mkdist.sh       # the .zip and .wsl, about 1 minute
 
 Everything goes to `WORK`, `/var/tmp/wsnetbsd-build` by default. The archives
 are in `$WORK/out/dist`. `VERSION` sets the version, which defaults to
-`0.0.0-dev+COMMIT`.
+`0.0.0-dev+COMMIT`. `PROFILE` picks how QEMU and `NetBSD.exe` are compiled:
+
+| Profile | QEMU | `NetBSD.exe` |
+|---|---|---|
+| `fast`, the default | `-O0` with debug info, linked with mold | No optimisation, with debug info |
+| `release` | `-O3` with LTO and unused sections removed, stripped, packed with UPX | Stripped, packed with UPX |
+
+Both build for x86-64-v3 CPUs, which have AVX2. CI builds development, alpha
+and beta versions with `fast`, and release candidates and releases with
+`release`.
+
+The archives list their files in a fixed order, with numeric owners and the
+commit's time, or `SOURCE_DATE_EPOCH`. Two builds of the same commit still
+differ, because `mkimage.sh` makes a new file system each time.
 
 `mkimage.sh` cannot write FFS from Linux, so it boots NetBSD's live image as a
 builder VM. `build/provision.sh` runs inside it, creates the file system on a

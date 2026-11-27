@@ -10,7 +10,8 @@ with the first session and halts a few seconds after the last one ends.
 
 ## Requirements
 
-- Windows 11 on x64, with virtualization enabled in the firmware
+- Windows 11 on an x64 CPU with AVX2 (x86-64-v3: Intel Core from Haswell on,
+  AMD from Excavator on), with virtualization enabled in the firmware
 - An up-to-date WSL (`wsl --update`)
 - Nested virtualization in WSL, which Windows 11 enables by default
 

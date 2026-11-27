@@ -14,17 +14,26 @@ fetch "https://github.com/yuk7/wsldl/archive/refs/tags/$WSLDL_VERSION.tar.gz" \
 rm -rf "$SRC"
 tar -xzf "$DL/wsldl-$WSLDL_VERSION.tar.gz" -C "$WORK"
 
-# Modules go with the other downloads, which CI caches.
-export GOTOOLCHAIN=local GOFLAGS="-trimpath -modcacherw" GOMODCACHE="$DL/gomod" GOCACHE="$WORK/gocache"
+# Modules and Go's build cache go with the other downloads, which CI caches.
+export GOTOOLCHAIN=local GOFLAGS="-trimpath -modcacherw" GOMODCACHE="$DL/gomod" GOCACHE="$DL/gocache"
 cd "$SRC/src"
-log "building $DISTRO_NAME.exe"
+log "building $DISTRO_NAME.exe ($PROFILE)"
 # Task Manager lists the process by its description.
 go run "github.com/josephspurrier/goversioninfo/cmd/goversioninfo@$GOVERSIONINFO_VERSION" \
 	-64 -icon "$ROOT/alpine/usr/lib/wsnetbsd/netbsd.ico" \
 	-description "$DISTRO_NAME" -original-name "$DISTRO_NAME.exe" \
 	-o resource.syso versioninfo.json
+
+ldflags="-buildid= -X github.com/yuk7/wsldl/version.version=$WSLDL_VERSION"
+case $PROFILE in
+fast) set -- '-gcflags=all=-N -l' ;;
+release)
+	set --
+	ldflags="-s -w $ldflags"
+	;;
+esac
+EXE=$WORK/out/$DISTRO_NAME.exe
 mkdir -p "$WORK/out"
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build \
-	-ldflags "-w -s -buildid= -X github.com/yuk7/wsldl/version.version=$WSLDL_VERSION" \
-	-o "$WORK/out/$DISTRO_NAME.exe"
-log "built $WORK/out/$DISTRO_NAME.exe"
+GOOS=windows GOARCH=amd64 GOAMD64=$CPU_LEVEL CGO_ENABLED=0 go build "$@" -ldflags "$ldflags" -o "$EXE"
+[ "$PROFILE" = fast ] || upx -q --best --lzma "$EXE" >/dev/null
+log "built $EXE ($(du -k "$EXE" | cut -f1) KiB)"

@@ -5,7 +5,8 @@
 # mklauncher.sh and rootfs.tar.gz, and NetBSD-VERSION.wsl, the same rootfs
 # for `wsl --install --from-file`.
 #
-# VERSION defaults to 0.0.0-dev+COMMIT.
+# VERSION defaults to 0.0.0-dev+COMMIT, and SOURCE_DATE_EPOCH, the time the
+# files get, to the commit's time.
 set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
