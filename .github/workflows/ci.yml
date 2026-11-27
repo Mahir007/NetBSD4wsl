@@ -44,20 +44,20 @@ jobs:
             sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # NetBSD sets, the live image, QEMU's source and the Alpine and wsldl
-      # downloads, all checked against pinned hashes.
+      # NetBSD sets, the live image, QEMU's source, the Alpine packages and
+      # the wsldl downloads, all checked against pinned hashes.
       - name: Restore downloads
         uses: actions/cache/restore@v6
         with:
           path: work/dl
-          key: dl-${{ hashFiles('build/common.sh', 'build/netbsd-*.sha512') }}
+          key: dl-${{ hashFiles('build/common.sh', 'build/netbsd-*.sha512', 'build/apk-*.lock') }}
           restore-keys: dl-
       - name: Restore QEMU
         id: qemu
         uses: actions/cache/restore@v6
         with:
           path: work/out/qemu
-          key: qemu-${{ hashFiles('build/common.sh', 'build/mkqemu.sh', 'build/qemu/**') }}
+          key: qemu-${{ hashFiles('build/common.sh', 'build/mkqemu.sh', 'build/qemu/**', 'build/apk-build.lock') }}
       - name: Build
         env:
           VERSION: ${{ inputs.version }}
@@ -65,7 +65,7 @@ jobs:
         run: |
           docker run --rm --device /dev/kvm -v "$PWD:/src" -w /src \
             -e WORK=/src/work -e VERSION -e QEMU_CACHED \
-            alpine:3.24 sh -euc '
+            alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf sh -euc '
               apk add --no-cache -q git
               git config --global --add safe.directory /src
               [ "$QEMU_CACHED" = true ] || sh build/mkqemu.sh
@@ -78,13 +78,13 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: work/dl
-          key: dl-${{ hashFiles('build/common.sh', 'build/netbsd-*.sha512') }}
+          key: dl-${{ hashFiles('build/common.sh', 'build/netbsd-*.sha512', 'build/apk-*.lock') }}
       - name: Save QEMU
         if: github.ref == 'refs/heads/main' && steps.qemu.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: work/out/qemu
-          key: qemu-${{ hashFiles('build/common.sh', 'build/mkqemu.sh', 'build/qemu/**') }}
+          key: qemu-${{ hashFiles('build/common.sh', 'build/mkqemu.sh', 'build/qemu/**', 'build/apk-build.lock') }}
       - name: Summarize
         run: |
           {

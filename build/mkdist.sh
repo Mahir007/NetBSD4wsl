@@ -14,26 +14,23 @@ OUT=$WORK/out
 for f in kernel root.img guest.tar qemu/qemu-system-x86_64 qemu/qboot.rom "$DISTRO_NAME.exe"; do
 	[ -f "$OUT/$f" ] || die "$OUT/$f is missing; run mkqemu.sh, mkimage.sh and mklauncher.sh first"
 done
-# GNU tar for reproducible archives.
-apk add --no-cache -q tar gzip zip qemu-img
+apk_install "$ROOT/build/apk-build.lock"
 
 commit=$(git -C "$ROOT" rev-parse --short=7 HEAD 2>/dev/null || echo unknown)
 VERSION=${VERSION:-0.0.0-dev+$commit}
 
-MINIROOTFS=alpine-minirootfs-$ALPINE_VERSION-x86_64.tar.gz
-fetch "https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION%.*}/releases/x86_64/$MINIROOTFS" \
-	"$DL/$MINIROOTFS" "$ALPINE_SHA512"
-
+fetch_minirootfs
 R=$WORK/rootfs
 log "assembling the root filesystem"
 rm -rf "$R"
 mkdir -p "$R"
-tar -xzpf "$DL/$MINIROOTFS" -C "$R"
-cp /etc/resolv.conf "$R/etc/resolv.conf"
-# shellcheck disable=SC2086 # one argument per package
-apk --root "$R" --no-cache --quiet add $ALPINE_PACKAGES
-# WSL writes its own.
-rm -f "$R/etc/resolv.conf"
+tar -xzpf "$MINIROOTFS" -C "$R"
+world=$(cat "$R/etc/apk/world")
+apk_install "$ROOT/build/apk-rootfs.lock" --root "$R"
+# Installing files pins them in the world file. Name the packages instead, so
+# `apk upgrade` works in the distribution.
+# shellcheck disable=SC2086 # one line per package
+printf '%s\n' $world $ALPINE_PACKAGES | LC_ALL=C sort -u > "$R/etc/apk/world"
 
 cp -R "$ROOT/alpine/." "$R/"
 chmod 755 "$R"/usr/libexec/wsnetbsd/*

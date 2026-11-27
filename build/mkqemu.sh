@@ -5,8 +5,7 @@ set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
 
-apk add --no-cache -q build-base meson ninja python3 pkgconf bash perl flex bison \
-	linux-headers glib-dev libslirp-dev attr-dev dtc-dev zlib-dev
+apk_install "$ROOT/build/apk-build.lock"
 
 SRC=$WORK/qemu-$QEMU_VERSION
 TAR=$DL/qemu-$QEMU_VERSION.tar.xz

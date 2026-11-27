@@ -132,8 +132,8 @@ installs never get it.
 
 The build runs on Alpine Linux x86_64, as root, with `/dev/kvm`. An Alpine WSL
 distribution works, as does
-`docker run --device /dev/kvm -v "$PWD:/src" -w /src alpine:3.24`. The
-scripts install the packages they need with apk.
+`docker run --device /dev/kvm -v "$PWD:/src" -w /src alpine:3.24.4`. The
+scripts install the packages pinned in `build/apk-build.lock`.
 
 ```
 sh build/mkqemu.sh       # QEMU with only the microvm devices used, the slowest step
@@ -157,10 +157,17 @@ no icon. `alpine/usr/lib/wsnetbsd/netbsd.ico` is the icon for the launcher and
 for the Start menu entry of a `.wsl` install.
 
 Downloads are checked against pinned hashes: NetBSD's in
-`build/netbsd-VERSION.sha512`, the others in `build/common.sh`. For a new
+`build/netbsd-VERSION.sha512`, Alpine's packages in `build/apk-rootfs.lock`
+and `build/apk-build.lock`, the others in `build/common.sh`. For a new
 NetBSD release, copy the lines for the same files from the release's `SHA512`
-files into a new `build/netbsd-VERSION.sha512`. `NETBSD_MIRROR` picks a
-different mirror.
+files into a new `build/netbsd-VERSION.sha512`. `NETBSD_MIRROR` and
+`ALPINE_MIRROR` pick different mirrors.
+
+`build/lock-apk.sh`, run on Alpine, resolves `ALPINE_PACKAGES` and
+`BUILD_PACKAGES` from `build/common.sh` again, with Alpine's latest updates,
+and rewrites both lock files. Alpine's mirrors delete packages that have been
+replaced, sooner or later. Once a pinned one is gone from the mirror and from
+`$WORK/dl`, the build stops and says to run `lock-apk.sh`.
 
 ### QEMU
 

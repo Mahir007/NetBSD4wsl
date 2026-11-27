@@ -16,11 +16,18 @@ QEMU_SHA512=c003c1175b3ee09a72a1523e4c7ab02e5538b482315d33d04fb0b8d321b4a002f378
 
 ALPINE_VERSION=3.24.4
 ALPINE_SHA512=fca636242d782ec9c171338014bea34471b63172868898ba7bfe49a56387a2d8a1940c1602d97e470574aa17309ac79c7bcdddce1460de5454814034ec3b0374
+ALPINE_MIRROR=${ALPINE_MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
+ALPINE_URL=$ALPINE_MIRROR/v${ALPINE_VERSION%.*}
 # The libraries the QEMU from mkqemu.sh links.
 QEMU_LIBS="glib libslirp libfdt zlib pcre2 libintl"
 # Packages in the rootfs: QEMU's libraries, ssh both ways, sshfs to show
 # NetBSD homes to Windows, and nc to relay WSLg's sockets to the guest.
 ALPINE_PACKAGES="$QEMU_LIBS netcat-openbsd openssh-client-default openssh-keygen openssh-server sshfs"
+# Packages the build uses: QEMU's build dependencies and mold, Go, UPX, GNU
+# tar and the other archive tools, and git for the version. lock-apk.sh pins
+# both lists, with their dependencies, in build/apk-*.lock.
+BUILD_PACKAGES="build-base meson ninja python3 pkgconf bash perl flex bison linux-headers
+glib-dev libslirp-dev attr-dev dtc-dev zlib-dev mold go upx tar gzip zip qemu-img git $QEMU_LIBS"
 
 # The launcher's source. Go checks its modules against go.sum.
 WSLDL_VERSION=26032000
@@ -64,4 +71,23 @@ fetch_netbsd() {
 	h=$(sed -n "s|^SHA512 ($1) = ||p" "$ROOT/build/netbsd-$NETBSD_VERSION.sha512" | tr -d '\r')
 	[ -n "$h" ] || die "$1 has no hash in build/netbsd-$NETBSD_VERSION.sha512"
 	fetch "$NETBSD_URL/$1" "$2" "$h"
+}
+
+MINIROOTFS=$DL/alpine-minirootfs-$ALPINE_VERSION-x86_64.tar.gz
+fetch_minirootfs() {
+	fetch "$ALPINE_URL/releases/x86_64/${MINIROOTFS##*/}" "$MINIROOTFS" "$ALPINE_SHA512"
+}
+
+# apk_install LOCK [OPTION...]: installs the packages LOCK pins, passing apk
+# the OPTIONs. Each is downloaded once and checked against its SHA-256.
+apk_install() {
+	_lock=$1
+	shift
+	while read -r _hash _path; do
+		_file=$DL/apk/${_path##*/}
+		(fetch "$ALPINE_URL/$_path" "$_file" "$_hash") ||
+			die "if Alpine has replaced ${_path##*/}, run build/lock-apk.sh"
+		set -- "$@" "$_file"
+	done < "$_lock"
+	apk add --quiet --no-network --repositories-file /dev/null "$@"
 }

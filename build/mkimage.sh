@@ -10,9 +10,7 @@ set -eu
 QEMU_BIN=$WORK/out/qemu/qemu-system-x86_64
 [ -x "$QEMU_BIN" ] || die "$QEMU_BIN is missing; run mkqemu.sh first"
 [ -w /dev/kvm ] || die "/dev/kvm is not writable"
-# GNU tar for guest.tar.
-# shellcheck disable=SC2086 # word splitting is intended
-apk add --no-cache -q $QEMU_LIBS tar
+apk_install "$ROOT/build/apk-build.lock"
 
 log "fetching NetBSD $NETBSD_VERSION"
 fetch_netbsd amd64/binary/kernel/netbsd-MICROVM.gz "$DL/netbsd-MICROVM.gz"

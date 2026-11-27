@@ -6,7 +6,7 @@ set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
 
-apk add --no-cache -q go
+apk_install "$ROOT/build/apk-build.lock"
 
 SRC=$WORK/wsldl-$WSLDL_VERSION
 fetch "https://github.com/yuk7/wsldl/archive/refs/tags/$WSLDL_VERSION.tar.gz" \
