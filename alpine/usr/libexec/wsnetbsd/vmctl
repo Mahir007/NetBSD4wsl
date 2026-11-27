@@ -242,8 +242,9 @@ stop_vm() {
 # so Windows sees it at \\wsl.localhost\DISTRO\home\USER.
 mount_homes() {
 	for s in "$SESSIONS"/*; do
-		[ -e "$s" ] || continue
-		user=$(stat -c %U "$s")
+		# A session can end at any moment, and a failed assignment would
+		# end the monitor.
+		user=$(stat -c %U "$s" 2>/dev/null) || continue
 		home=/home/$user
 		[ "$user" != root ] && [ -f "$KEYS/$user" ] && [ -d "$home" ] || continue
 		grep -q " $home fuse.sshfs " /proc/mounts && continue

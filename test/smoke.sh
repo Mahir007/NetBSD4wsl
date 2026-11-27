@@ -102,6 +102,8 @@ $shell -c '
 	sed -i "/^no_swap=YES$/d" /etc/rc.conf
 	echo "# mine" >> /etc/rc.conf'
 
+check "keeps the monitor running through short sessions" yes \
+	"$(kill -0 "$(cat /run/wsnetbsd/monitor.pid)" 2>/dev/null && echo yes)"
 # No sessions are left, so the monitor halts the guest.
 n=0
 while [ "$n" -lt 60 ] && /usr/libexec/wsnetbsd/vmctl status >/dev/null; do
@@ -132,6 +134,8 @@ echo '# kept' >> /etc/wsnetbsd.conf
 touch /usr/lib/wsnetbsd/dropped
 echo usr/lib/wsnetbsd/dropped >> /usr/lib/wsnetbsd/files
 LC_ALL=C sort -o /usr/lib/wsnetbsd/files /usr/lib/wsnetbsd/files
+# The new monitor starts a new log.
+cp /run/wsnetbsd/monitor.log /tmp/monitor-before-upgrade.log
 /usr/libexec/wsnetbsd/upgrade "$release" > /tmp/upgrade.log 2>&1
 rc=$?
 check "upgrades" 0 "$rc"
@@ -142,4 +146,10 @@ check "keeps the settings after an upgrade" "# kept" "$(tail -n 1 /etc/wsnetbsd.
 check "removes files the release dropped from Alpine" no \
 	"$([ -e /usr/lib/wsnetbsd/dropped ] && echo yes || echo no)"
 
+if [ "$failed" != 0 ]; then
+	for f in /tmp/monitor-before-upgrade.log /run/wsnetbsd/monitor.log; do
+		echo "$f:"
+		sed 's/^/  /' "$f" 2>/dev/null
+	done
+fi
 exit "$failed"
