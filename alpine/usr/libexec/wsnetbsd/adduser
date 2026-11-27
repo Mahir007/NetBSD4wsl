@@ -1,7 +1,9 @@
 #!/bin/sh
 # adduser NAME: gives NAME an account in Alpine and in NetBSD with the same
-# uid, and the key pair that connects them. Runs as root.
+# uid, and the keys that connect them: one in Alpine for logging in to
+# NetBSD, and one in NetBSD for calling into Alpine. Runs as root.
 # An existing NetBSD account keeps its uid. A new one joins wheel, so su works.
+# Running it again for the same NAME repairs missing keys.
 set -eu
 # shellcheck source=common
 . /usr/libexec/wsnetbsd/common
@@ -11,7 +13,7 @@ die() { echo "adduser: $*" >&2; exit 1; }
 [ $# = 1 ] || die "usage: adduser NAME"
 name=$1
 [ "$(id -u)" = 0 ] || die "must run as root"
-printf %s "$name" | grep -Eq '^[a-z_][a-z0-9_-]{0,15}$' ||
+valid_name "$name" ||
 	die "'$name' is not a valid user name: use up to 16 lowercase letters, digits, _ or -"
 [ "$name" != root ] || die "root already has an account"
 
@@ -36,12 +38,10 @@ else
 	sed -i "s/^$name:!:/$name:*:/" /etc/shadow
 fi
 
-if [ ! -f "$KEYS/$name" ]; then
-	ssh-keygen -q -t ed25519 -N '' -C "$name@wsnetbsd" -f "$KEYS/$name"
-	chown "$name" "$KEYS/$name" "$KEYS/$name.pub"
-fi
+make_key "$name"
 
 # WSL can kill the VM at any moment. A user database whose new blocks were
 # never written breaks every login, so it goes to disk now.
 ssh_guest root -n netbsd "id $name >/dev/null 2>&1 || useradd -m -u $uid -G wheel -s /bin/sh $name; sync"
+sync_guest_keys "$name" || die "could not give $name a key in NetBSD for Windows programs"
 echo "adduser: $name has uid $uid"

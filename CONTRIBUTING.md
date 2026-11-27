@@ -38,9 +38,30 @@ programs, translate paths, forward ports and read the time. Ports 6000 and
 sockets exist. Nothing listens on a port in WSL's network namespace, which
 every distribution shares.
 
-Each user has one key pair in `/var/lib/wsnetbsd/host/keys`. That directory is
-shared read-only with NetBSD as `/.wsl/keys`, and both sshds take
-`keys/USER.pub` as the user's authorized key.
+NetBSD's 9p client shows every file as root's and ignores the permission
+bits, so every process in NetBSD can read everything QEMU shares with it.
+The shares hold nothing secret:
+
+- `/.wsl` is `/var/lib/wsnetbsd/host`, read-only.
+- `/mnt` is `/var/lib/wsnetbsd/drives`, where `vmctl` bind-mounts each Windows
+  drive on a read-only tmpfs before QEMU starts. The rest of Alpine's `/mnt`
+  holds WSL's and WSLg's mounts, among them Alpine's root file system at
+  `/mnt/wslg/distro`. Where `vmctl` cannot mount, NetBSD's `/mnt` is empty.
+
+Each user has a key for each direction. Alpine's is in
+`/var/lib/wsnetbsd/keys/USER`, readable by the user and root, and logs the
+user in to NetBSD, whose sshd finds its public half in `/.wsl/keys`. NetBSD's
+is in `/var/db/wsnetbsd/keys/USER` in NetBSD, readable by the user and root,
+and is what `hostcall` calls into Alpine with. NetBSD generates it, and the
+Alpine sshd for the guest accepts its public half from
+`/var/lib/wsnetbsd/guest-keys`. Private keys never leave the system that
+uses them. `adduser` sets up a user's keys. Each time NetBSD boots, the
+monitor sets up root's, and a NetBSD key for any user that has lost theirs.
+`hostcall`'s ssh control socket is in `/var/db/wsnetbsd/ctl/USER`, where only
+the user can write.
+
+Any NetBSD user can run programs in Alpine as themselves, through
+`hostcall`. `root.qcow2`, which holds NetBSD's keys, is readable only by root.
 
 The guest's `watch` script sends its listening ports to `hostcall`, which adds
 and removes forwards on one ssh connection into the guest (`ssh -O forward`).
@@ -128,8 +149,12 @@ the guest's calls into Alpine, port forwarding and the idle halt:
 
 ```
 docker import "$WORK/out/dist/NetBSD-VERSION.wsl" wsnetbsd
-docker run --rm --device /dev/kvm -v "$PWD/test:/test:ro" wsnetbsd /bin/sh /test/smoke.sh
+docker run --rm --device /dev/kvm --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+  --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" wsnetbsd /bin/sh /test/smoke.sh
 ```
+
+`vmctl` needs to mount to share the drives. `/mnt/z` stands in for a Windows
+drive, and `/mnt/wslg` for the mounts NetBSD must not see.
 
 Windows programs, Explorer access and the default user need a real WSL
 install. The `console` script needs a terminal, so the smoke test only checks

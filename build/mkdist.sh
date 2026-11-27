@@ -46,11 +46,15 @@ echo /usr/libexec/wsnetbsd/shell >> "$R/etc/shells"
 
 install -m 755 "$OUT/qemu/qemu-system-x86_64" "$R/usr/lib/wsnetbsd/"
 install -m 644 "$OUT/qemu/qboot.rom" "$OUT/kernel" "$R/usr/lib/wsnetbsd/"
-mkdir -p "$R/var/lib/wsnetbsd/host/keys"
+for d in host host/keys keys guest-keys drives; do
+	install -d -m 755 "$R/var/lib/wsnetbsd/$d"
+done
 # A qcow2 file holds only the blocks in use, so the 64 GB disk ships as about
 # 1 GB that gzip compresses below, and QEMU boots it as it is.
 log "converting the NetBSD disk"
 qemu-img convert -O qcow2 "$OUT/root.img" "$R/var/lib/wsnetbsd/root.qcow2"
+# The guest keeps its users' keys on it.
+chmod 600 "$R/var/lib/wsnetbsd/root.qcow2"
 
 DIST=$OUT/dist
 rm -rf "$DIST"

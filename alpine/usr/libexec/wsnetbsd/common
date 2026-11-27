@@ -8,11 +8,17 @@ SESSIONS=$RUN/sessions
 STATE=/var/lib/wsnetbsd
 # NetBSD's disk. QEMU leaves a hole in it wherever the guest writes zeros.
 IMAGE=$STATE/root.qcow2
-# Shared read-only with the guest, which mounts it at /.wsl.
+# Shared read-only with the guest, which mounts it at /.wsl. Every process in
+# the guest can read all of it: NetBSD's 9p client shows every file as root's
+# and ignores the permission bits. Nothing secret goes in here.
 HOSTDIR=$STATE/host
-# One key pair per user. The guest's sshd and the Alpine sshd that runs
-# Windows programs for the guest both accept KEYS/USER.pub for USER.
-KEYS=$HOSTDIR/keys
+# The key USER logs in to the guest with, KEYS/USER, which only USER and root
+# can read. The guest's sshd accepts its public half, HOSTDIR/keys/USER.pub.
+KEYS=$STATE/keys
+# The public halves of the keys the guest's users call into Alpine with,
+# GUEST_KEYS/USER.pub, which Alpine's sshd for the guest accepts. The guest
+# makes these keys, and their private halves never leave it.
+GUEST_KEYS=$STATE/guest-keys
 SHIM=/usr/libexec/wsnetbsd/shell
 # The port on 127.0.0.1 that QEMU forwards to the guest's sshd. vmctl picks
 # a free one at boot.
@@ -43,6 +49,89 @@ ssh_guest() {
 
 # quote STRING: prints STRING as one single-quoted shell word.
 quote() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
+
+# valid_name NAME: is NAME a user name adduser accepts? root is one.
+valid_name() { printf %s "$1" | grep -Eqx '[a-z_][a-z0-9_-]{0,15}'; }
+
+# make_key USER: creates the key USER logs in to the guest with, unless it
+# exists, and publishes its public half for the guest's sshd. Runs as root.
+make_key() {
+	_k=$KEYS/$1
+	mkdir -p "$KEYS" "$HOSTDIR/keys"
+	if [ ! -f "$_k" ]; then
+		rm -f "$_k.pub"
+		ssh-keygen -q -t ed25519 -N '' -C "$1@wsnetbsd" -f "$_k"
+		rm -f "$_k.pub"
+	fi
+	chown "$1" "$_k"
+	chmod 600 "$_k"
+	ssh-keygen -y -f "$_k" > "$HOSTDIR/keys/.$1.pub"
+	mv -f "$HOSTDIR/keys/.$1.pub" "$HOSTDIR/keys/$1.pub"
+}
+
+# sync_guest_keys USER...: gives each USER that has a guest account a key
+# there for calling into Alpine, unless it has one, and makes Alpine's sshd
+# for the guest accept it. Runs as root while the guest is up. Fails as ssh
+# does, with 255, when the guest's sshd does not answer.
+#
+# In the guest, /var/db/wsnetbsd/keys/USER is the key, which only USER can
+# read, and /var/db/wsnetbsd/ctl/USER the directory for hostcall's ssh control
+# socket, where only USER can write. Their parents belong to root, so no other
+# user can put anything in their place.
+sync_guest_keys() {
+	_users=
+	for _u; do
+		valid_name "$_u" || { echo "wsnetbsd: '$_u' is not a valid user name" >&2; return 1; }
+		_users="$_users $(quote "$_u")"
+	done
+	# shellcheck disable=SC2016 # expanded in the guest
+	_out=$(ssh_guest root -n netbsd 'set -eu
+		d=/var/db/wsnetbsd
+		umask 022
+		mkdir -p $d/keys $d/ctl
+		chown root:wheel $d $d/keys $d/ctl
+		chmod 755 $d $d/keys $d/ctl
+		for u in '"$_users"'; do
+			id "$u" >/dev/null 2>&1 || continue
+			k=$d/keys/$u
+			if [ ! -f "$k" ] || [ ! -f "$k.pub" ]; then
+				rm -f "$k" "$k.pub"
+				ssh-keygen -q -t ed25519 -N "" -C "$u@netbsd" -f "$k"
+			fi
+			chown "$u" "$k"
+			chmod 600 "$k"
+			mkdir -p "$d/ctl/$u"
+			chown "$u" "$d/ctl/$u"
+			chmod 700 "$d/ctl/$u"
+			printf "%s " "$u"
+			cut -d " " -f 1,2 "$k.pub"
+		done
+		sync') || return
+	mkdir -p "$GUEST_KEYS"
+	printf '%s\n' "$_out" | while read -r _u _type _key; do
+		[ -n "$_u" ] || continue
+		# Each line is "USER ssh-ed25519 KEY", for a USER asked for. An
+		# Ed25519 public key is always 68 base64 characters.
+		case " $* " in *" $_u "*) ;; *) _u= ;; esac
+		if [ -z "$_u" ] || [ "$_type" != ssh-ed25519 ] ||
+			! printf %s "$_key" | grep -Eqx '[A-Za-z0-9+/]{68}'; then
+			echo "wsnetbsd: the guest sent a malformed key" >&2
+			continue
+		fi
+		# restrict turns off everything but the forced command; hostcall
+		# needs a terminal for interactive Windows programs.
+		printf 'restrict,pty ssh-ed25519 %s %s@netbsd\n' "$_key" "$_u" > "$GUEST_KEYS/.$_u.pub"
+		chmod 644 "$GUEST_KEYS/.$_u.pub"
+		mv -f "$GUEST_KEYS/.$_u.pub" "$GUEST_KEYS/$_u.pub"
+	done
+}
+
+# key_users: prints each user with a key for logging in to the guest.
+key_users() {
+	for _k in "$KEYS"/*; do
+		if [ -f "$_k" ] && valid_name "${_k##*/}"; then echo "${_k##*/}"; fi
+	done
+}
 
 running() { [ -f "$RUN/qemu.pid" ] && kill -0 "$(cat "$RUN/qemu.pid")" 2>/dev/null; }
 

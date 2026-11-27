@@ -2,7 +2,17 @@
 # hostcall REQUEST [ARG...]: runs REQUEST in the Alpine layer as the same user,
 # in the current directory. Alpine's hostcall lists the requests.
 user=$(id -un)
+# The Alpine layer sets both up when it adds the user. Only the user can read
+# the key, and only the user can write in the directory for ssh's control
+# socket, because ssh uses whatever socket it finds at that path.
+key=/var/db/wsnetbsd/keys/$user
+ctl=/var/db/wsnetbsd/ctl/$user
 quote() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
+
+if [ ! -r "$key" ] || [ ! -d "$ctl" ]; then
+	echo "hostcall: $user cannot call into the Alpine layer. As root there, run /usr/libexec/wsnetbsd/adduser $user" >&2
+	exit 1
+fi
 
 remote=$(quote "$PWD")
 for arg; do remote="$remote $(quote "$arg")"; done
@@ -10,8 +20,8 @@ if [ -t 0 ] && [ -t 1 ]; then tty=-tt; else tty=-T; fi
 
 # QEMU starts an sshd in Alpine for each connection to 10.0.2.100.
 # The control master saves a new connection for every call.
-exec ssh -F /dev/null -l "$user" -i "/.wsl/keys/$user" -e none \
+exec ssh -F /dev/null -l "$user" -i "$key" -e none \
 	-o BatchMode=yes -o LogLevel=ERROR \
 	-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-	-o ControlMaster=auto -o ControlPath=/tmp/.hostcall-%i -o ControlPersist=60 \
+	-o ControlMaster=auto -o "ControlPath=$ctl/hostcall" -o ControlPersist=60 \
 	"$tty" 10.0.2.100 "$remote"

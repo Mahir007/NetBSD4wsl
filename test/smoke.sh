@@ -3,7 +3,11 @@
 # except the ones that need Windows. Runs inside the rootfs, imported as a
 # container with KVM:
 #   docker import rootfs.tar.gz wsnetbsd
-#   docker run --rm --device /dev/kvm -v "$PWD/test:/test:ro" wsnetbsd /bin/sh /test/smoke.sh
+#   docker run --rm --device /dev/kvm --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+#     --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" wsnetbsd /bin/sh /test/smoke.sh
+# vmctl needs CAP_SYS_ADMIN, and no AppArmor profile, to mount the Windows
+# drives where QEMU shares them. /mnt/z stands in for a drive, /mnt/wslg for
+# the WSLg mounts that the guest must not see.
 set -u
 shell=/usr/libexec/wsnetbsd/shell
 failed=0
@@ -39,8 +43,10 @@ check "passes the exit code" 7 "$?"
 check "passes stdin" hello "$(echo hello | $shell -c cat)"
 check "keeps stderr apart" "" "$($shell -c 'echo oops >&2' 2>/dev/null)"
 check "starts in the same directory" /mnt "$(cd /mnt && $shell -c pwd)"
-touch /mnt/smoke
-check "shares /mnt" yes "$($shell -c 'test -f /mnt/smoke && echo yes')"
+touch /mnt/z/smoke /mnt/wslg/smoke
+check "shares the Windows drives" yes "$($shell -c 'test -f /mnt/z/smoke && echo yes')"
+check "shares nothing else under /mnt" z "$($shell -c 'ls -A /mnt' | xargs)"
+check "keeps the disk for root" 600 "$(stat -c %a /var/lib/wsnetbsd/root.qcow2)"
 check "uses the Alpine host name" "$(hostname)" "$($shell -c hostname)"
 # The console script needs a terminal, so this checks only the guest's side.
 check "has a login prompt on the console" yes \
@@ -50,6 +56,16 @@ check "has a login prompt on the console" yes \
 check "maps users with the same uid" "alice 1000" "$(su alice -c 'id -un; id -u' | xargs)"
 check "calls into Alpine" yes \
 	"$(su alice -c '/usr/libexec/wsnetbsd/hostcall time' | grep -qx '[0-9]*' && echo yes)"
+# Every process in the guest can read the share, so it holds no private keys.
+check "shares only public keys with the guest" "" \
+	"$(find /var/lib/wsnetbsd/host -type f ! -name '*.pub' -path '*/keys/*')"
+check "gives each user a key that only they can read" "alice 600 root 600" \
+	"$($shell -c 'cd /var/db/wsnetbsd/keys && stat -f "%Su %Lp" alice root' | xargs)"
+$shell -c 'useradd -m smoke'
+check "keeps root's key from other users" no \
+	"$($shell -c 'su smoke -c "cat /var/db/wsnetbsd/keys/root" >/dev/null 2>&1 && echo yes || echo no')"
+check "keeps hostcall's socket from other users" no \
+	"$($shell -c 'su smoke -c "ls /var/db/wsnetbsd/ctl/root" >/dev/null 2>&1 && echo yes || echo no')"
 
 $shell -c 'nohup sh -c "echo forwarded | nc -N -l 8123" >/dev/null 2>&1 &'
 check "forwards listening ports" forwarded "$(eventually 'timeout 2 nc 127.0.0.1 8123 </dev/null')"

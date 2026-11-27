@@ -122,10 +122,12 @@ jobs:
         with:
           name: release
           path: dist
+      # test/smoke.sh says what the options are for.
       - name: Smoke test
         run: |
           docker import dist/*.wsl wsnetbsd
-          docker run --rm --device /dev/kvm -v "$PWD/test:/test:ro" wsnetbsd /bin/sh /test/smoke.sh
+          docker run --rm --device /dev/kvm --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+            --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" wsnetbsd /bin/sh /test/smoke.sh
 
   check:
     needs: build

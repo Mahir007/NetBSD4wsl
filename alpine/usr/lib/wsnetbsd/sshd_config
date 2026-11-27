@@ -1,7 +1,9 @@
 # Serves the guest's calls into Alpine. QEMU starts `sshd -i` with this file
 # for each guest connection to 10.0.2.100:22, so it never listens on a port.
 HostKey /var/lib/wsnetbsd/ssh_host_ed25519_key
-AuthorizedKeysFile /var/lib/wsnetbsd/host/keys/%u.pub
+# Keys the guest made for its users. vmctl and adduser copy their public
+# halves here.
+AuthorizedKeysFile /var/lib/wsnetbsd/guest-keys/%u.pub
 ForceCommand /usr/libexec/wsnetbsd/hostcall
 PermitRootLogin prohibit-password
 PasswordAuthentication no
