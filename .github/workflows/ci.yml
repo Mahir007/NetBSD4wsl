@@ -33,6 +33,15 @@ jobs:
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
+  # Linux only: release-notes.sh runs only in release.yml, on Linux.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Release notes
+        run: sh test/release-notes.sh
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -136,7 +145,7 @@ jobs:
 
   # GitHub's Windows runners cannot run WSL 2, so this boots the rootfs as a
   # container on Linux and exercises everything that does not need Windows.
-  test:
+  smoke:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20

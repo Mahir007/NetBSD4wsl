@@ -8,6 +8,7 @@
 | `guest/` | Files installed over the NetBSD sets, and in existing installs after an upgrade |
 | `build/` | Build scripts, pinned hashes and the QEMU configuration |
 | `test/smoke.sh` | Boots the rootfs and checks it, without Windows |
+| `test/release-notes.sh` | Checks `build/release-notes.sh` against a temporary repository |
 
 ## How it works
 
@@ -210,10 +211,26 @@ Windows programs, Explorer access and the default user need a real WSL
 install. The `console` script needs a terminal, so the smoke test only checks
 that the console has a login prompt.
 
+`sh test/release-notes.sh` checks the release notes against a temporary
+repository.
+
 ## CI and releases
 
-`ci.yml` lints with shellcheck and actionlint, builds the archives in an
-Alpine container, runs the smoke test, and checks the archive's contents and
-version on Windows. Pushing a tag such as `v1.2.0` runs `release.yml`, which
-builds through `ci.yml` and publishes that build. `build/release-notes.sh`
-writes the notes.
+`ci.yml` lints with shellcheck and actionlint, tests the release notes, builds
+the archives in an Alpine container and runs the smoke test. On Windows, it
+checks the archive's contents and that the rootfs and `NetBSD.exe --version`
+report the built version.
+
+Pushing a tag runs `release.yml`, which builds through `ci.yml` and publishes
+that build. A release is tagged `vX.Y.Z`, a pre-release `vX.Y.Z-alpha.N`,
+`vX.Y.Z-beta.N` or `vX.Y.Z-rc.N`. A pre-release build's version ends in
+`+COMMIT`. A second `-m` puts a summary at the top of the notes:
+
+```
+git tag -a v1.2.0 -m v1.2.0 -m "Summary"
+```
+
+`build/release-notes.sh` writes the notes and sorts the commits by their
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) type.
+Commits from before 1.0.0 have no type and go under other changes, so 1.0.0
+needs a summary.
