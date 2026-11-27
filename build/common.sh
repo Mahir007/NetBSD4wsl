@@ -35,6 +35,7 @@ WSLDL_SHA256=a79f0609c5ba64d558351c2e32adb8525763d21f125ab6cffffbb64522008add
 GOVERSIONINFO_VERSION=v1.7.0
 
 DISTRO_NAME=NetBSD
+PROJECT_URL=${PROJECT_URL:-https://github.com/Mahir007/wsNetBSD}
 
 log() { printf '==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -55,6 +56,15 @@ ROOT=$(dirname "$(dirname "$(readlink -f "$0")")")
 EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)}
 WORK=${WORK:-/var/tmp/wsnetbsd-build}
 DL=$WORK/dl
+
+# build_version: prints VERSION, or 0.0.0-dev+COMMIT without it.
+build_version() {
+	if [ -n "${VERSION:-}" ]; then
+		printf '%s\n' "$VERSION"
+	else
+		printf '0.0.0-dev+%s\n' "$(git -C "$ROOT" rev-parse --short=7 HEAD 2>/dev/null || echo unknown)"
+	fi
+}
 
 # hash_of FILE HASH: prints FILE's SHA-256 or SHA-512, whichever HASH is.
 hash_of() {

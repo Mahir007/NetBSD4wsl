@@ -85,12 +85,13 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           PROFILE: ${{ steps.version.outputs.profile }}
           SOURCE_DATE_EPOCH: ${{ steps.version.outputs.epoch }}
+          PROJECT_URL: ${{ github.server_url }}/${{ github.repository }}
           QEMU_CACHED: ${{ steps.qemu.outputs.cache-hit }}
         run: |
           # The image is the minirootfs of ALPINE_VERSION in build/common.sh,
           # which build/lock-apk.sh resolves the build's packages on.
           docker run --rm --device /dev/kvm -v "$PWD:/src" -w /src \
-            -e WORK=/src/work -e VERSION -e PROFILE -e SOURCE_DATE_EPOCH -e QEMU_CACHED \
+            -e WORK=/src/work -e VERSION -e PROFILE -e SOURCE_DATE_EPOCH -e PROJECT_URL -e QEMU_CACHED \
             alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf sh -euc '
               [ "$QEMU_CACHED" = true ] || sh build/mkqemu.sh
               sh build/mkimage.sh
@@ -181,5 +182,11 @@ jobs:
           $version = (tar -xzOf unpacked/rootfs.tar.gz usr/lib/wsnetbsd/version).Trim()
           if ($version -ne $env:VERSION) { throw "rootfs says $version, expected $env:VERSION" }
           "rootfs version $version"
+          # A release build's NetBSD.exe is packed with UPX, so this runs the
+          # packed launcher.
+          $out = (& .\unpacked\NetBSD.exe --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) { throw "NetBSD.exe --version failed: $out" }
+          if (-not $out.StartsWith("wsNetBSD, version $env:VERSION ")) { throw "NetBSD.exe --version says '$out'" }
+          $out
           $description = (Get-Item unpacked/NetBSD.exe).VersionInfo.FileDescription
           if ($description -ne 'NetBSD') { throw "NetBSD.exe says it is '$description'" }

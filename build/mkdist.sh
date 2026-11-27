@@ -17,8 +17,7 @@ for f in kernel root.img guest.tar qemu/qemu-system-x86_64 qemu/qboot.rom "$DIST
 done
 apk_install "$ROOT/build/apk-build.lock"
 
-commit=$(git -C "$ROOT" rev-parse --short=7 HEAD 2>/dev/null || echo unknown)
-VERSION=${VERSION:-0.0.0-dev+$commit}
+VERSION=$(build_version)
 
 fetch_minirootfs
 R=$WORK/rootfs

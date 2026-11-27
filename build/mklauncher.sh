@@ -24,7 +24,9 @@ go run "github.com/josephspurrier/goversioninfo/cmd/goversioninfo@$GOVERSIONINFO
 	-description "$DISTRO_NAME" -original-name "$DISTRO_NAME.exe" \
 	-o resource.syso versioninfo.json
 
-ldflags="-buildid= -X github.com/yuk7/wsldl/version.version=$WSLDL_VERSION"
+# `NetBSD.exe --version` prints this project's version.
+v=github.com/yuk7/wsldl/version
+ldflags="-buildid= -X $v.project=wsNetBSD -X $v.version=$(build_version) -X $v.url=$PROJECT_URL"
 case $PROFILE in
 fast) set -- '-gcflags=all=-N -l' ;;
 release)
