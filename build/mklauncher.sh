@@ -15,7 +15,8 @@ rm -rf "$SRC"
 tar -xzf "$DL/wsldl-$WSLDL_VERSION.tar.gz" -C "$WORK"
 
 # Modules and Go's build cache go with the other downloads, which CI caches.
-export GOTOOLCHAIN=local GOFLAGS="-trimpath -modcacherw" GOMODCACHE="$DL/gomod" GOCACHE="$DL/gocache"
+# WORK can be inside this repository, whose git state is not wsldl's.
+export GOTOOLCHAIN=local GOFLAGS="-trimpath -modcacherw -buildvcs=false" GOMODCACHE="$DL/gomod" GOCACHE="$DL/gocache"
 cd "$SRC/src"
 log "building $DISTRO_NAME.exe ($PROFILE)"
 # Task Manager lists the process by its description.
