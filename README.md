@@ -175,6 +175,75 @@ That takes about 20 minutes for 50 GB of free space, and until it finishes
 programs in NetBSD can run out of disk space. Windows gets the space back if the distribution's virtual
 disk is sparse: `wsl --manage NetBSD --set-sparse true`.
 
+## Upgrading
+
+Download the new release's `.wsl` or `.zip` and close every NetBSD window. In
+the folder with the download, run:
+
+```
+wsl -d NetBSD -u root -e /usr/libexec/wsnetbsd/upgrade NetBSD-VERSION.wsl
+```
+
+The upgrade replaces the Alpine layer, which holds QEMU and NetBSD's kernel.
+It keeps NetBSD's disk, the users and `/etc/wsnetbsd.conf`. Changes to the
+release's own files in the Alpine layer are lost, and packages added there
+with apk need adding again.
+
+If the release changes wsNetBSD's files in NetBSD, NetBSD installs them the
+next time it starts, then restarts with them, which adds a few seconds. They
+are `/etc/rc.d/wsnetbsd`, `/usr/libexec/wsnetbsd`, `winexec` and `wslpath` in
+`/usr/local/bin`, and the lines from `# Begin wsNetBSD's settings` to
+`# End wsNetBSD's settings` in `/etc/rc.conf`, `/etc/fstab`,
+`/etc/resolv.conf`, `/etc/sysctl.conf` and `/etc/ssh/sshd_config`. To change
+one of those settings, add a line after the end line, or in `sshd_config`
+before the begin line.
+
+### Updating NetBSD
+
+NetBSD's kernel is in the Alpine layer, so an upgrade brings the release's
+kernel. NetBSD's programs are on its disk, and an upgrade leaves them as they
+are. When a release moves to a new NetBSD version, the upgrade says so.
+
+Update the programs to the version `uname -r` shows, with sysupgrade from
+pkgsrc, which the NetBSD Guide describes in
+[Upgrading NetBSD](https://www.netbsd.org/docs/guide/en/chap-upgrading.html):
+
+```
+sysupgrade -o KERNEL= auto https://cdn.netbsd.org/pub/NetBSD/NetBSD-$(uname -r)/amd64
+```
+
+`-o KERNEL=` skips the kernel, since NetBSD does not boot the one on its disk.
+Don't update the programs past `uname -r`: they would run on the older kernel.
+
+## Backing up
+
+Close every NetBSD window and wait until NetBSD has halted, which
+`wsl -d NetBSD -u root -e /usr/libexec/wsnetbsd/vmctl status` shows as
+`stopped`. Then:
+
+```
+wsl --export NetBSD NetBSD-backup.tar
+```
+
+`wsl --export` stops the distribution first. A NetBSD that is still running
+loses what it wrote in the last few seconds, as with `wsl --shutdown`.
+
+To restore the backup as a new distribution, and make your user its default:
+
+```
+wsl --import NetBSD2 C:\WSL\NetBSD2 NetBSD-backup.tar
+wsl --manage NetBSD2 --set-default-user NAME
+```
+
+## Uninstalling
+
+```
+wsl --unregister NetBSD
+```
+
+This deletes the distribution, and NetBSD's disk with it. For a `.zip`
+install, then delete the folder you extracted it to.
+
 ## Troubleshooting
 
 ### "NetBSD did not start"

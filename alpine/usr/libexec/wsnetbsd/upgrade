@@ -1,0 +1,122 @@
+#!/bin/sh
+# upgrade FILE: replaces the Alpine layer with the one in FILE, a release's
+# .wsl or .zip. Keeps NetBSD's disk and keys in /var/lib/wsnetbsd, the users,
+# and /etc/wsnetbsd.conf. NetBSD's own files come from the new release at its
+# next boot. Run as root in the Alpine layer while no NetBSD session is open.
+#
+# The installed copy checks FILE and hands over to FILE's own upgrade, so each
+# release decides how it is installed. That copy runs from a temporary
+# directory, with WSNETBSD_UPGRADE_TMP naming it, and so reads nothing from
+# the installed scripts.
+set -eu
+
+RUN=/run/wsnetbsd
+SESSIONS=$RUN/sessions
+FAILED=$RUN/failed
+LIB=/usr/lib/wsnetbsd
+# Left as they are: NetBSD's disk and keys, the files WSL writes, and mount
+# points. Paths in the archive, which have no leading slash.
+KEEP="var/lib/wsnetbsd etc/hosts etc/hostname etc/resolv.conf dev mnt proc run sys tmp"
+
+die() { echo "upgrade: $*" >&2; exit 1; }
+
+[ $# = 1 ] || die "usage: upgrade FILE"
+[ "$(id -u)" = 0 ] || die "must run as root"
+file=$1
+# Also takes a Windows path.
+[ -f "$file" ] || file=$(wslpath -u "$file" 2>/dev/null) || die "$1 does not exist"
+[ -f "$file" ] || die "$1 does not exist"
+case $file in
+*.zip) archive() { unzip -p "$file" rootfs.tar.gz; } ;;
+*) archive() { cat "$file"; } ;;
+esac
+
+if [ -z "${WSNETBSD_UPGRADE_TMP:-}" ]; then
+	tmp=$(mktemp -d)
+	trap 'rm -rf "$tmp"' EXIT
+	# Reading the whole archive checks it, so a damaged download stops here.
+	echo "Checking $1."
+	archive | tar -xzf - -C "$tmp" usr/libexec/wsnetbsd/upgrade \
+		usr/lib/wsnetbsd/version usr/lib/wsnetbsd/files 2>/dev/null ||
+		die "$1 is damaged or not a wsNetBSD release"
+	export WSNETBSD_UPGRADE_TMP="$tmp"
+	exec sh "$tmp/usr/libexec/wsnetbsd/upgrade" "$file"
+fi
+tmp=$WSNETBSD_UPGRADE_TMP
+trap 'rm -rf "$tmp"' EXIT
+from=$(cat "$LIB/version")
+to=$(cat "$tmp/usr/lib/wsnetbsd/version")
+
+for s in "$SESSIONS"/*; do
+	[ -e "$s" ] || continue
+	# A login shell that was killed leaves its file behind.
+	kill -0 "${s##*/}" 2>/dev/null && die "close every NetBSD window first"
+done
+
+# A closed window or Ctrl-C no longer stops it halfway.
+trap '' HUP INT TERM
+echo "Upgrading wsNetBSD from $from to $to."
+
+# Holding the monitor's lock keeps another monitor from starting until the
+# new release starts its own.
+mkdir -p "$RUN"
+exec 9> "$RUN/monitor.lock"
+if ! flock -n 9; then
+	kill "$(cat "$RUN/monitor.pid" 2>/dev/null)" 2>/dev/null || true
+	# Children of the monitor hold the lock until they exit too, such as
+	# a sleep of up to a second.
+	n=0
+	until flock -n 9; do
+		n=$((n + 1))
+		[ "$n" -lt 100 ] || die "could not stop the monitor"
+		sleep 0.1
+	done
+fi
+/usr/libexec/wsnetbsd/vmctl stop
+# Logins fail at once until the new monitor starts, with this as the reason.
+echo "wsnetbsd: upgrading to $to" >> "$RUN/monitor.log"
+: > "$FAILED"
+
+cp -p /etc/passwd /etc/shadow /etc/group "$tmp/"
+cp "$LIB/files" "$tmp/files.old" 2>/dev/null || : > "$tmp/files.old"
+cp "$LIB/netbsd-version" "$tmp/netbsd.old" 2>/dev/null || : > "$tmp/netbsd.old"
+guest_old=$(sha256sum "$LIB/guest.tar" 2>/dev/null | cut -d' ' -f1)
+
+set --
+for k in $KEEP; do set -- "$@" --exclude "$k"; done
+archive | tar -xzf - -C / "$@" || die "could not install $file. Run the upgrade again."
+
+# The release's account files have only the system's accounts. The old ones
+# also have the users adduser made, and their groups.
+for f in passwd shadow group; do
+	awk -F: 'NR == FNR { have[$1] = 1; next } !($1 in have)' "/etc/$f" "$tmp/$f" > "$tmp/$f.add"
+	cat "$tmp/$f.add" >> "/etc/$f"
+done
+
+# Files the old release had and this one does not. A path through a symlink
+# could reach one of the new release's files instead.
+LC_ALL=C comm -23 "$tmp/files.old" "$LIB/files" | while read -r f; do
+	for k in $KEEP; do
+		case $f in "$k" | "$k"/*) continue 2 ;; esac
+	done
+	d=$(dirname "/$f")
+	[ "$(readlink -f "$d")" = "$d" ] || continue
+	rm -f "/$f"
+done
+
+sync
+exec 9>&-
+# The monitor would inherit the ignored signals, and the next upgrade could
+# not stop it.
+trap - HUP INT TERM
+/usr/libexec/wsnetbsd/vmctl boot
+
+echo "Done."
+if [ "$guest_old" != "$(sha256sum "$LIB/guest.tar" | cut -d' ' -f1)" ]; then
+	echo "The next time NetBSD starts, it gets the release's files for NetBSD and"
+	echo "starts again with them, which takes a few seconds longer."
+fi
+if [ -s "$tmp/netbsd.old" ] && ! cmp -s "$tmp/netbsd.old" "$LIB/netbsd-version"; then
+	echo "NetBSD's kernel is now $(cat "$LIB/netbsd-version"), and its programs stay at"
+	echo "$(cat "$tmp/netbsd.old") until you update them. See \"Updating NetBSD\" in the README."
+fi

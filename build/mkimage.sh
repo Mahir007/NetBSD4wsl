@@ -10,8 +10,9 @@ set -eu
 QEMU_BIN=$WORK/out/qemu/qemu-system-x86_64
 [ -x "$QEMU_BIN" ] || die "$QEMU_BIN is missing; run mkqemu.sh first"
 [ -w /dev/kvm ] || die "/dev/kvm is not writable"
+# GNU tar for guest.tar.
 # shellcheck disable=SC2086 # word splitting is intended
-apk add --no-cache -q $QEMU_LIBS
+apk add --no-cache -q $QEMU_LIBS tar
 
 log "fetching NetBSD $NETBSD_VERSION"
 fetch_netbsd amd64/binary/kernel/netbsd-MICROVM.gz "$DL/netbsd-MICROVM.gz"
@@ -32,7 +33,19 @@ ln "$DL/sets/xserver.tar.xz" "$SHARE/xserver.tar.xz"
 [ -f "$WORK/live.img" ] || gunzip -kc "$DL/$LIVE" > "$WORK/live.img"
 
 cp "$ROOT/build/provision.sh" "$SHARE/"
-cp -R "$ROOT/guest" "$SHARE/guest"
+# guest/ with its modes. provision.sh installs it, and mkdist.sh puts the same
+# file in the Alpine layer, which installs it in the guest after an upgrade.
+# Its hash tells the guest's copy from another release's.
+G=$WORK/guest
+rm -rf "$G"
+cp -R "$ROOT/guest" "$G"
+find "$G" -type f -exec chmod 644 {} +
+chmod 555 "$G/etc/rc.d/wsnetbsd" "$G"/usr/libexec/wsnetbsd/* "$G"/usr/local/bin/*
+(cd "$G" && find . -type f | LC_ALL=C sort) |
+	tar -C "$G" -cf "$WORK/out/guest.tar" --format=ustar --no-recursion \
+		--owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -T -
+cp "$WORK/out/guest.tar" "$SHARE/"
+sha256sum "$WORK/out/guest.tar" | cut -d' ' -f1 > "$SHARE/guest.id"
 
 VM=$WORK/vm
 rm -rf "$VM"

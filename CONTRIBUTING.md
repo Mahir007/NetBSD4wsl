@@ -5,7 +5,7 @@
 | Path | |
 |---|---|
 | `alpine/` | Files copied over Alpine's minirootfs |
-| `guest/` | Files copied over the NetBSD sets |
+| `guest/` | Files installed over the NetBSD sets, and in existing installs after an upgrade |
 | `build/` | Build scripts, pinned hashes and the QEMU configuration |
 | `test/smoke.sh` | Boots the rootfs and checks it, without Windows |
 
@@ -101,6 +101,33 @@ halts it with `rc.shutdown` and `halt`, waits for the console to say so, and
 kills QEMU. `shutdown(8)` takes too long: WSL stops the distribution 15
 seconds after the last session.
 
+### Upgrades
+
+The installed `upgrade` reads the whole new archive, so gzip's checksum stops
+a damaged download, and then runs the archive's own `upgrade` from a
+temporary directory. Each release decides how it is installed that way. The
+archive's copy must not source the installed scripts, which are the old
+release's.
+
+That copy stops the monitor and NetBSD and extracts the archive over `/`,
+except the paths in its `KEEP` list. It adds back the accounts that the old
+`/etc/passwd`, `/etc/shadow` and `/etc/group` have and the new ones lack,
+removes the files that the old `/usr/lib/wsnetbsd/files` lists and the new
+one does not, and starts the new monitor.
+
+`mkimage.sh` packs `guest/` into `guest.tar`, which `provision.sh` installs
+in the image and `mkdist.sh` puts in `/usr/lib/wsnetbsd`. The guest keeps the
+hash of the tar it last installed in `/var/db/wsnetbsd/guest`, and its file
+list in `/var/db/wsnetbsd/files`. When the hash differs from the Alpine
+layer's tar, the monitor installs the tar over ssh, removes the files the old
+list has and the new one lacks, runs `setup`, and boots NetBSD again before
+any login.
+
+`guest/usr/libexec/wsnetbsd/setup` writes wsNetBSD's settings into NetBSD's
+configuration files between marks, and replaces them on each run. A change
+to NetBSD that is not a file in `guest/` belongs in `setup`, or existing
+installs never get it.
+
 ## Building
 
 The build runs on Alpine Linux x86_64, as root, with `/dev/kvm`. An Alpine WSL
@@ -145,12 +172,15 @@ entries.
 ## Testing
 
 `test/smoke.sh` boots the rootfs as a container and checks sessions, users,
-the guest's calls into Alpine, port forwarding and the idle halt:
+the guest's calls into Alpine, port forwarding, the idle halt, the update of
+NetBSD's files and an upgrade to the same release, which it reads from
+`/dist`:
 
 ```
 docker import "$WORK/out/dist/NetBSD-VERSION.wsl" wsnetbsd
 docker run --rm --device /dev/kvm --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
-  --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" wsnetbsd /bin/sh /test/smoke.sh
+  --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" -v "$WORK/out/dist:/dist:ro" \
+  wsnetbsd /bin/sh /test/smoke.sh
 ```
 
 `vmctl` needs to mount to share the drives. `/mnt/z` stands in for a Windows

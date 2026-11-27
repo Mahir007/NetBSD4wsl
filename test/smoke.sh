@@ -1,10 +1,11 @@
 #!/bin/sh
 # Boots the release rootfs and checks NetBSD through the same paths WSL uses,
 # except the ones that need Windows. Runs inside the rootfs, imported as a
-# container with KVM:
-#   docker import rootfs.tar.gz wsnetbsd
+# container with KVM, with the release's .wsl at /dist for the upgrade:
+#   docker import dist/NetBSD-VERSION.wsl wsnetbsd
 #   docker run --rm --device /dev/kvm --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
-#     --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" wsnetbsd /bin/sh /test/smoke.sh
+#     --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" -v "$PWD/dist:/dist:ro" \
+#     wsnetbsd /bin/sh /test/smoke.sh
 # vmctl needs CAP_SYS_ADMIN, and no AppArmor profile, to mount the Windows
 # drives where QEMU shares them. /mnt/z stands in for a drive, /mnt/wslg for
 # the WSLg mounts that the guest must not see.
@@ -90,6 +91,17 @@ until [ -S /tmp/.X11-unix/X0 ] || [ "$n" -gt 20 ]; do sleep 0.1; n=$((n + 1)); d
 check "sets DISPLAY when WSLg is there" 10.0.2.100:0 "$($shell -c 'echo $DISPLAY')"
 check "relays WSLg's X socket" relayed "$($shell -c 'timeout 5 nc -N 10.0.2.100 6000 </dev/null')"
 
+# Makes NetBSD's files look like an older release's. The next boot installs
+# this release's again.
+$shell -c '
+	echo old > /var/db/wsnetbsd/guest
+	echo "# changed" >> /usr/local/bin/wslpath
+	touch /usr/libexec/wsnetbsd/dropped
+	echo ./usr/libexec/wsnetbsd/dropped >> /var/db/wsnetbsd/files
+	LC_ALL=C sort -o /var/db/wsnetbsd/files /var/db/wsnetbsd/files
+	sed -i "/^no_swap=YES$/d" /etc/rc.conf
+	echo "# mine" >> /etc/rc.conf'
+
 # No sessions are left, so the monitor halts the guest.
 n=0
 while [ "$n" -lt 60 ] && /usr/libexec/wsnetbsd/vmctl status >/dev/null; do
@@ -101,5 +113,33 @@ check "halts when idle" yes \
 check "boots again for a new session" NetBSD "$($shell -c 'uname -s')"
 check "finds the disk clean after the halt" yes \
 	"$(grep -q 'file system is clean' /run/wsnetbsd/console.log && echo yes)"
+
+check "updates NetBSD's files at boot" yes \
+	"$(grep -q "updating NetBSD's files" /run/wsnetbsd/monitor.log && echo yes)"
+check "marks NetBSD's files as this release's" "$(sha256sum /usr/lib/wsnetbsd/guest.tar | cut -d' ' -f1)" \
+	"$($shell -c 'cat /var/db/wsnetbsd/guest')"
+check "puts back changed files" 0 "$($shell -c 'grep -c changed /usr/local/bin/wslpath')"
+check "removes files the release dropped" no \
+	"$($shell -c 'test -e /usr/libexec/wsnetbsd/dropped && echo yes || echo no')"
+check "puts back its settings" 1 "$($shell -c 'grep -c "^no_swap=YES$" /etc/rc.conf')"
+check "keeps the user's settings" "# mine" "$($shell -c 'tail -n 1 /etc/rc.conf')"
+
+# An upgrade to the same release, which CI mounts at /dist, stops NetBSD and
+# replaces the Alpine layer.
+for release in /dist/*.wsl; do :; done
+$shell -c 'echo kept > /var/tmp/upgrade-test'
+echo '# kept' >> /etc/wsnetbsd.conf
+touch /usr/lib/wsnetbsd/dropped
+echo usr/lib/wsnetbsd/dropped >> /usr/lib/wsnetbsd/files
+LC_ALL=C sort -o /usr/lib/wsnetbsd/files /usr/lib/wsnetbsd/files
+/usr/libexec/wsnetbsd/upgrade "$release" > /tmp/upgrade.log 2>&1
+rc=$?
+check "upgrades" 0 "$rc"
+[ "$rc" = 0 ] || sed 's/^/  /' /tmp/upgrade.log
+check "keeps the users after an upgrade" "alice 1000" "$(su alice -c 'id -un; id -u' | xargs)"
+check "keeps NetBSD's disk after an upgrade" kept "$($shell -c 'cat /var/tmp/upgrade-test')"
+check "keeps the settings after an upgrade" "# kept" "$(tail -n 1 /etc/wsnetbsd.conf)"
+check "removes files the release dropped from Alpine" no \
+	"$([ -e /usr/lib/wsnetbsd/dropped ] && echo yes || echo no)"
 
 exit "$failed"

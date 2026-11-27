@@ -127,7 +127,8 @@ jobs:
         run: |
           docker import dist/*.wsl wsnetbsd
           docker run --rm --device /dev/kvm --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
-            --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" wsnetbsd /bin/sh /test/smoke.sh
+            --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" -v "$PWD/dist:/dist:ro" \
+            wsnetbsd /bin/sh /test/smoke.sh
 
   check:
     needs: build

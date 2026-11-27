@@ -1,0 +1,94 @@
+#!/bin/sh
+# Writes wsNetBSD's settings into NetBSD's configuration files. The image build
+# runs this, and so does the first boot after an upgrade. Each file gets the
+# settings between two marks, which a later run replaces, so the rest of the
+# file stays as the user left it.
+set -eu
+
+MARK_BEGIN="# Begin wsNetBSD's settings. An upgrade replaces the lines up to the end mark."
+MARK_END="# End wsNetBSD's settings."
+
+# block FILE first|last: replaces the lines between FILE's marks with stdin,
+# or adds them at the start or the end of FILE.
+block() {
+	[ -f "$1" ] || : > "$1"
+	new=$1.wsnetbsd
+	cp -p "$1" "$new"
+	lines=$(cat)
+	if grep -qxF "$MARK_BEGIN" "$1"; then
+		MARK_BEGIN=$MARK_BEGIN MARK_END=$MARK_END LINES=$lines awk '
+			$0 == ENVIRON["MARK_BEGIN"] { print; print ENVIRON["LINES"]; skip = 1; next }
+			$0 == ENVIRON["MARK_END"] { skip = 0 }
+			!skip' "$1"
+	elif [ "$2" = first ]; then
+		printf '%s\n%s\n%s\n\n' "$MARK_BEGIN" "$lines" "$MARK_END"
+		cat "$1"
+	else
+		cat "$1"
+		[ ! -s "$1" ] || echo
+		printf '%s\n%s\n%s\n' "$MARK_BEGIN" "$lines" "$MARK_END"
+	fi > "$new"
+	if cmp -s "$1" "$new"; then rm -f "$new"; else mv "$new" "$1"; fi
+}
+
+# log journals metadata, so the file system stays consistent when WSL stops
+# the VM without warning. NetBSD ignores discard on a journaled file system.
+block /etc/fstab last <<'EOF'
+/dev/ld0a  /         ffs     rw,log,noatime  1 1
+ptyfs      /dev/pts  ptyfs   rw              0 0
+kernfs     /kern     kernfs  rw              0 0
+procfs     /proc     procfs  rw              0 0
+tmpfs      /tmp      tmpfs   rw,-m=1777      0 0
+tmpfs      /var/shm  tmpfs   rw,-m=1777      0 0
+EOF
+
+# QEMU's DNS relay.
+block /etc/resolv.conf last <<'EOF'
+nameserver 10.0.2.3
+EOF
+
+block /etc/rc.conf last <<'EOF'
+# Settings after the end mark override these.
+rc_configured=YES
+hostname=netbsd
+dhcpcd=NO
+ifconfig_vioif0="inet 10.0.2.15 netmask 255.255.255.0"
+defaultroute=10.0.2.2
+sshd=YES
+wsnetbsd=YES
+postfix=NO
+inetd=NO
+fccache=NO
+quota=NO
+virecover=NO
+savecore=NO
+wscons=NO
+update_motd=NO
+no_swap=YES
+
+# /etc/rc.d/wsnetbsd removes this at a clean stop. If NetBSD stopped
+# without warning, or while freeing deleted files, the journal keeps the file
+# system consistent but can leak those blocks. A full check finds them.
+if [ -e /var/db/wsnetbsd.running ]; then fsck_flags="-f -p"; fi
+EOF
+
+# /.wsl/bin holds links to Windows programs and goes last, as in WSL.
+block /etc/ssh/sshd_config first <<'EOF'
+# sshd uses the first value it reads, so settings above the begin mark
+# override these, and these override the ones below the end mark.
+AuthorizedKeysFile .ssh/authorized_keys /.wsl/keys/%u.pub
+SetEnv PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/X11R7/bin:/usr/pkg/sbin:/usr/pkg/bin:/usr/local/sbin:/usr/local/bin:/.wsl/bin LANG=C.UTF-8
+EOF
+
+# WSL kills the VM without warning when Windows shuts down. Writing dirty
+# buffers sooner narrows what that loses, to about what Linux on ext4 loses.
+block /etc/sysctl.conf last <<'EOF'
+net.inet.ip.dad_count=0
+net.inet6.ip6.dad_count=0
+vfs.sync.filedelay=5
+vfs.sync.dirdelay=4
+vfs.sync.metadelay=3
+EOF
+
+# Mount points for /etc/fstab and for the shares init mounts.
+mkdir -p /kern /proc /mnt /.wsl

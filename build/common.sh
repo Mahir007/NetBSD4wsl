@@ -30,6 +30,8 @@ GOVERSIONINFO_VERSION=v1.7.0
 DISTRO_NAME=NetBSD
 
 ROOT=$(dirname "$(dirname "$(readlink -f "$0")")")
+# The commit's time, which files in the archives get.
+EPOCH=$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)
 WORK=${WORK:-/var/tmp/wsnetbsd-build}
 DL=$WORK/dl
 

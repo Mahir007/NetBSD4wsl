@@ -159,17 +159,56 @@ boot_vm() {
 	done
 }
 
-# check_ready: marks the guest ready once its sshd answers. After 60 s without
-# an answer, logins fail at once instead of waiting. The monitor keeps asking,
-# so they work again when NetBSD is fixed on its console.
+# update_guest: installs this release's guest.tar in the guest, removes the
+# files the guest's last one had and this one lacks, and runs the new setup.
+# /var/db/wsnetbsd/guest then holds the tar's hash.
+update_guest() {
+	echo "wsnetbsd: updating NetBSD's files to this release's"
+	# shellcheck disable=SC2016 # expanded in the guest
+	ssh_guest root -T netbsd '
+		set -eu
+		db=/var/db/wsnetbsd
+		mkdir -p $db
+		cat > $db/guest.tar
+		tar -tf $db/guest.tar | LC_ALL=C sort > $db/files.new
+		if [ -f $db/files ]; then
+			LC_ALL=C comm -23 $db/files $db/files.new | (cd / && xargs rm -f)
+		fi
+		tar -xpf $db/guest.tar -C /
+		sh /usr/libexec/wsnetbsd/setup
+		mv $db/files.new $db/files
+		rm $db/guest.tar
+		echo '"$GUEST_ID"' > $db/guest
+		sync' < "$LIB/guest.tar"
+}
+
+# check_ready: marks the guest ready once its sshd answers. A guest with
+# another release's files gets this release's first, and boots again so that
+# everything runs the new ones. After 60 s without an answer, logins fail at
+# once instead of waiting. The monitor keeps asking, so they work again when
+# NetBSD is fixed on its console.
 #
-# The same call makes sure each user has a key in the guest for calling into
-# Alpine. If only that part fails, logins still work.
+# Then each user gets a key in the guest for calling into Alpine. If only
+# that part fails, logins still work.
 check_ready() {
-	rc=0
-	# shellcheck disable=SC2046 # one argument per user
-	sync_guest_keys $(key_users) 2>/dev/null || rc=$?
-	if [ "$rc" != 255 ]; then
+	if guest_has=$(ssh_guest root -n netbsd 'cat /var/db/wsnetbsd/guest 2>/dev/null; :' 2>/dev/null); then
+		# Once per monitor, so a guest that keeps failing still starts.
+		if [ "$guest_has" != "$GUEST_ID" ] && [ -z "$guest_tried" ]; then
+			guest_tried=1
+			if update_guest; then
+				stop_vm
+				boot_vm
+				booted=$(date +%s)
+				return
+			fi
+			echo "wsnetbsd: could not update NetBSD's files" >&2
+		fi
+		rc=0
+		# shellcheck disable=SC2046 # one argument per user
+		sync_guest_keys $(key_users) 2>/dev/null || rc=$?
+		# The guest's sshd stopped answering since the first call. The next
+		# call asks again.
+		[ "$rc" != 255 ] || return 0
 		[ "$rc" = 0 ] || echo "wsnetbsd: could not set up the keys the guest calls into Alpine with" >&2
 		rm -f "$FAILED"
 		: > "$READY"
@@ -288,6 +327,10 @@ cmd_monitor() {
 	# it dies with the monitor.
 	exec 9> "$RUN/monitor.lock"
 	flock -n 9 || { echo "wsnetbsd: a monitor is already running" >&2; exit 0; }
+	# For the upgrade command, which stops the monitor.
+	echo $$ > "$RUN/monitor.pid"
+	GUEST_ID=$(sha256sum "$LIB/guest.tar" | cut -d' ' -f1)
+	guest_tried=
 	mkdir -p "$SESSIONS"
 	chmod 1777 "$SESSIONS"
 	# Login shells fail at once while $FAILED exists: the monitor has exited,

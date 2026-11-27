@@ -11,7 +11,7 @@ set -eu
 . "$(dirname "$(readlink -f "$0")")/common.sh"
 
 OUT=$WORK/out
-for f in kernel root.img qemu/qemu-system-x86_64 qemu/qboot.rom "$DISTRO_NAME.exe"; do
+for f in kernel root.img guest.tar qemu/qemu-system-x86_64 qemu/qboot.rom "$DISTRO_NAME.exe"; do
 	[ -f "$OUT/$f" ] || die "$OUT/$f is missing; run mkqemu.sh, mkimage.sh and mklauncher.sh first"
 done
 # GNU tar for reproducible archives.
@@ -19,8 +19,6 @@ apk add --no-cache -q tar gzip zip qemu-img
 
 commit=$(git -C "$ROOT" rev-parse --short=7 HEAD 2>/dev/null || echo unknown)
 VERSION=${VERSION:-0.0.0-dev+$commit}
-# Files get the commit's time, so the same commit builds the same archives.
-EPOCH=$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)
 
 MINIROOTFS=alpine-minirootfs-$ALPINE_VERSION-x86_64.tar.gz
 fetch "https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION%.*}/releases/x86_64/$MINIROOTFS" \
@@ -40,12 +38,15 @@ rm -f "$R/etc/resolv.conf"
 cp -R "$ROOT/alpine/." "$R/"
 chmod 755 "$R"/usr/libexec/wsnetbsd/*
 printf '%s\n' "$VERSION" > "$R/usr/lib/wsnetbsd/version"
+# The kernel's. The upgrade command says when it changes, since NetBSD's
+# programs on its disk stay at the old version.
+printf '%s\n' "$NETBSD_VERSION" > "$R/usr/lib/wsnetbsd/netbsd-version"
 # Users log in to NetBSD. root does too; `wsl -e /bin/sh` reaches Alpine.
 sed -i 's|^\(root:[^:]*:0:0:[^:]*:[^:]*\):.*|\1:/usr/libexec/wsnetbsd/shell|' "$R/etc/passwd"
 echo /usr/libexec/wsnetbsd/shell >> "$R/etc/shells"
 
 install -m 755 "$OUT/qemu/qemu-system-x86_64" "$R/usr/lib/wsnetbsd/"
-install -m 644 "$OUT/qemu/qboot.rom" "$OUT/kernel" "$R/usr/lib/wsnetbsd/"
+install -m 644 "$OUT/qemu/qboot.rom" "$OUT/kernel" "$OUT/guest.tar" "$R/usr/lib/wsnetbsd/"
 for d in host host/keys keys guest-keys drives; do
 	install -d -m 755 "$R/var/lib/wsnetbsd/$d"
 done
@@ -55,6 +56,10 @@ log "converting the NetBSD disk"
 qemu-img convert -O qcow2 "$OUT/root.img" "$R/var/lib/wsnetbsd/root.qcow2"
 # The guest keeps its users' keys on it.
 chmod 600 "$R/var/lib/wsnetbsd/root.qcow2"
+# Everything but directories. An upgrade removes the files that the old
+# release's list has and the new one's lacks.
+(cd "$R" && find . ! -type d | sed 's|^\./||' | LC_ALL=C sort) > "$WORK/files"
+mv "$WORK/files" "$R/usr/lib/wsnetbsd/files"
 
 DIST=$OUT/dist
 rm -rf "$DIST"
