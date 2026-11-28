@@ -77,6 +77,12 @@ check "has a login prompt on the console" yes \
 check "maps users with the same uid" "alice 1000" "$(su alice -c 'id -un; id -u' | xargs)"
 check "calls into Alpine" yes \
 	"$(su alice -c '/usr/libexec/wsnetbsd/hostcall time' | grep -qx '[0-9]*' && echo yes)"
+# Answers as WSL's wslpath does while vmctl has the drives mounted a second
+# time for QEMU: it names that mount.
+printf '#!/bin/sh\necho /var/lib/wsnetbsd/drives/z/smoke\n' > /usr/bin/wslpath
+chmod 755 /usr/bin/wslpath
+check "names Windows drives as the guest sees them" /mnt/z/smoke "$($shell -c 'wslpath -u "Z:\\smoke"')"
+rm /usr/bin/wslpath
 # Every process in the guest can read the share, so it holds no private keys.
 check "shares only public keys with the guest" "" \
 	"$(find /var/lib/wsnetbsd/host -type f ! -name '*.pub' -path '*/keys/*')"

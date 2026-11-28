@@ -49,7 +49,11 @@ exec)
 	;;
 wslpath)
 	enter_dir
-	exec wslpath "$@"
+	# While the guest runs, vmctl mounts each Windows drive a second time,
+	# under $STATE/drives, and wslpath names that mount. The guest has the
+	# drives at /mnt, as Alpine does.
+	out=$(wslpath "$@") || exit
+	printf '%s\n' "$out" | sed "s|^$STATE/drives/|/mnt/|"
 	;;
 ports)
 	# Each HOST:PORT is where a guest program listens, as seen from inside the

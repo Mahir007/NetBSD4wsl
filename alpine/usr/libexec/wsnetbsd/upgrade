@@ -36,6 +36,10 @@ die() { echo "upgrade: $*" >&2; exit 1; }
 file=$1
 # Also takes a Windows path.
 [ -f "$file" ] || file=$(wslpath -u "$file" 2>/dev/null) || die "$1 does not exist"
+# While NetBSD runs, vmctl mounts each Windows drive a second time, under
+# /var/lib/wsnetbsd/drives, and wslpath names that mount. It goes away when
+# the upgrade stops NetBSD.
+case $file in /var/lib/wsnetbsd/drives/*) file=/mnt/${file#/var/lib/wsnetbsd/drives/} ;; esac
 [ -f "$file" ] || die "$1 does not exist"
 case $file in
 *.zip) archive() { unzip -p "$file" rootfs.tar.gz; } ;;

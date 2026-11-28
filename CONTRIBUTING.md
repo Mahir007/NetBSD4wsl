@@ -48,6 +48,8 @@ The shares hold nothing secret:
   drive on a read-only tmpfs before QEMU starts. The rest of Alpine's `/mnt`
   holds WSL's and WSLg's mounts, among them Alpine's root file system at
   `/mnt/wslg/distro`. Where `vmctl` cannot mount, NetBSD's `/mnt` is empty.
+  WSL's `wslpath` names these mounts while they exist, so `hostcall` and
+  `upgrade` turn its paths back into `/mnt` ones.
 
 Each user has a key for each direction. Alpine's is in
 `/var/lib/wsnetbsd/keys/USER`, readable by the user and root, and logs the
