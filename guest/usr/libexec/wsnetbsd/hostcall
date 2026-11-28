@@ -18,10 +18,12 @@ remote=$(quote "$PWD")
 for arg; do remote="$remote $(quote "$arg")"; done
 if [ -t 0 ] && [ -t 1 ]; then tty=-tt; else tty=-T; fi
 
-# QEMU starts an sshd in Alpine for each connection to 10.0.2.100.
-# The control master saves a new connection for every call.
+# QEMU starts an sshd in Alpine for each connection to 10.0.2.100, whose host
+# key the Alpine layer writes to /.wsl/known_hosts. The control master saves
+# a new connection for every call.
 exec ssh -F /dev/null -l "$user" -i "$key" -e none \
 	-o BatchMode=yes -o LogLevel=ERROR \
-	-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+	-o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes \
+	-o UserKnownHostsFile=/.wsl/known_hosts -o GlobalKnownHostsFile=/dev/null \
 	-o ControlMaster=auto -o "ControlPath=$ctl/hostcall" -o ControlPersist=60 \
 	"$tty" 10.0.2.100 "$remote"

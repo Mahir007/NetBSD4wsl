@@ -1,10 +1,13 @@
 #!/bin/sh
 #
 # PROVIDE: wsnetbsd
-# REQUIRE: mountcritlocal
-# BEFORE:  sshd
+# REQUIRE: mountcritlocal NETWORKING
+# BEFORE:  LOGIN
 # KEYWORD: shutdown
 # shellcheck disable=SC2034,SC2154 # rc.subr reads and sets these
+#
+# Before LOGIN, so before cron and sshd: nothing a user put on the disk runs
+# until init has printed sshd's host key.
 
 $_rc_subr_loaded . /etc/rc.subr
 

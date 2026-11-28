@@ -63,6 +63,19 @@ monitor sets up root's, and a NetBSD key for any user that has lost theirs.
 `hostcall`'s ssh control socket is in `/var/db/wsnetbsd/ctl/USER`, where only
 the user can write.
 
+Each side's ssh accepts only the other's own host key. The guest's `hostcall`
+takes Alpine's from `/.wsl/known_hosts`, which only Alpine can write.
+NetBSD's comes from its console. At each boot `vmctl` writes a new random id
+to `/.wsl/boot-id`, and the guest's `init` prints the id and sshd's Ed25519
+key on the console. rc runs `init` before `LOGIN`, so before cron, sshd or
+anything else a user could start, and nothing in the guest can read the id
+before `init` mounts `/.wsl`. The monitor writes the key from the first line
+in `console.log` with the id to `/run/wsnetbsd/known_hosts`, which
+`ssh_guest` and sshfs use. A guest with an older release's files prints no
+key. The monitor then connects without checking, but only to read the
+guest's release, install this release's files and halt it, which send
+nothing secret. The guest prints its key at the next boot.
+
 Any NetBSD user can run programs in Alpine as themselves, through
 `hostcall`. `root.qcow2`, which holds NetBSD's keys, is readable only by root.
 

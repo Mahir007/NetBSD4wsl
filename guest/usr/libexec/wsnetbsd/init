@@ -1,8 +1,20 @@
 #!/bin/sh
-# Mounts the shares from the Alpine layer and takes the host name from Windows.
-# /.wsl holds the users' public keys, the host name and links to Windows
-# programs. /mnt holds the Windows drives.
+# Mounts the shares from the Alpine layer, takes the host name from Windows and
+# prints sshd's host key for the Alpine layer. /.wsl holds the users' public
+# keys, the host name and links to Windows programs. /mnt holds the Windows
+# drives.
 /usr/sbin/mount_9p -cu /dev/vio9p0 /.wsl || exit 1
 /usr/sbin/mount_9p -cu /dev/vio9p1 /mnt || echo "wsnetbsd: could not mount /mnt"
 [ -s /.wsl/hostname ] && hostname "$(cat /.wsl/hostname)"
+
+# The Alpine layer accepts the key from the first console line with the id it
+# chose for this boot. rc runs this before any user's program, and nothing
+# could read the id before the mount above.
+key=/etc/ssh/ssh_host_ed25519_key
+[ -f $key ] || ssh-keygen -q -t ed25519 -N '' -f $key
+id=$(cat /.wsl/boot-id 2>/dev/null)
+case $id in
+'' | *[!0-9a-f]*) echo "wsnetbsd: no boot id in /.wsl" ;;
+*) echo "wsnetbsd-host-key $id $(ssh-keygen -y -f $key | cut -d ' ' -f 1,2)" > /dev/console ;;
+esac
 exit 0

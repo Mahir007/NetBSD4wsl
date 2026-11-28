@@ -121,6 +121,8 @@ boot_vm() {
 	chmod 600 "$IMAGE"
 	make_key root
 	[ -f "$HOST_KEY" ] || ssh-keygen -q -t ed25519 -N '' -f "$HOST_KEY"
+	# The guest's hostcall accepts only this key for Alpine.
+	printf '10.0.2.100 %s\n' "$(ssh-keygen -y -f "$HOST_KEY")" > "$HOSTDIR/known_hosts"
 	hostname > "$HOSTDIR/hostname"
 	# Without the drives the guest gets an empty, read-only /mnt.
 	mnt_ro=
@@ -131,6 +133,11 @@ boot_vm() {
 	fi
 
 	: > "$RUN/console.log"
+	# NetBSD's init prints its host key on the console with this boot's id,
+	# which nothing in the guest can read before init mounts /.wsl. So no
+	# line printed earlier in the boot can pass for init's.
+	rm -f "$KNOWN_HOSTS"
+	head -c 32 /dev/urandom | sha256sum | cut -c 1-32 > "$HOSTDIR/boot-id"
 	rm -f "$RUN/ports" "$FORWARD_CTL"
 	write_smbios
 	ssh_port=$(free_port)
@@ -173,13 +180,36 @@ boot_vm() {
 	done
 }
 
+# pin_host_key: writes $KNOWN_HOSTS from the line NetBSD's init prints on the
+# console before any user's program runs in the guest: this boot's id and the
+# host key. Only the first line with the id counts.
+pin_host_key() {
+	[ ! -s "$KNOWN_HOSTS" ] || return 0
+	key=$(tr -d '\r' < "$RUN/console.log" |
+		grep -oE "wsnetbsd-host-key $(cat "$HOSTDIR/boot-id") ssh-ed25519 [A-Za-z0-9+/]{68}" |
+		head -n 1 | cut -d ' ' -f 4)
+	[ -n "$key" ] || return 1
+	echo "netbsd ssh-ed25519 $key" > "$KNOWN_HOSTS.new"
+	# Every user's login reads it.
+	chmod 644 "$KNOWN_HOSTS.new"
+	mv -f "$KNOWN_HOSTS.new" "$KNOWN_HOSTS"
+}
+
+# guest_ssh ARG...: ssh_guest ARG..., or ssh_guest --unpinned ARG... while
+# the guest's host key is not known. A guest with an older release's files
+# does not print it, and needs this release's first. Only for reading the
+# guest's release, updating it and halting it, which send nothing secret.
+guest_ssh() {
+	if [ -s "$KNOWN_HOSTS" ]; then ssh_guest "$@"; else ssh_guest --unpinned "$@"; fi
+}
+
 # update_guest: installs this release's guest.tar in the guest, removes the
 # files the guest's last one had and this one lacks, and runs the new setup.
 # /var/db/wsnetbsd/guest then holds the tar's hash.
 update_guest() {
 	echo "wsnetbsd: updating NetBSD's files to this release's"
 	# shellcheck disable=SC2016 # expanded in the guest
-	ssh_guest root -T netbsd '
+	guest_ssh root -T netbsd '
 		set -eu
 		db=/var/db/wsnetbsd
 		mkdir -p $db
@@ -196,16 +226,27 @@ update_guest() {
 		sync' < "$LIB/guest.tar"
 }
 
-# check_ready: marks the guest ready once its sshd answers. A guest with
-# another release's files gets this release's first, and boots again so that
-# everything runs the new ones. After 60 s without an answer, logins fail at
-# once instead of waiting. The monitor keeps asking, so they work again when
-# NetBSD is fixed on its console.
+# too_slow MESSAGE: 60 s after the boot, logs MESSAGE and makes logins fail
+# at once instead of waiting.
+too_slow() {
+	if [ ! -f "$FAILED" ] && [ $(($(date +%s) - booted)) -ge 60 ]; then
+		echo "wsnetbsd: $1, see $RUN/console.log" >&2
+		: > "$FAILED"
+	fi
+}
+
+# check_ready: marks the guest ready once its sshd answers with the host key
+# its console showed. A guest with another release's files gets this
+# release's first, and boots again so that everything runs the new ones.
+# After 60 s without an answer, logins fail at once. The monitor keeps
+# asking, so they work again when NetBSD is fixed on its console.
 #
 # Then each user gets a key in the guest for calling into Alpine. If only
 # that part fails, logins still work.
 check_ready() {
-	if guest_has=$(ssh_guest root -n netbsd 'cat /var/db/wsnetbsd/guest 2>/dev/null; :' 2>/dev/null); then
+	pinned=
+	pin_host_key && pinned=1
+	if guest_has=$(guest_ssh root -n netbsd 'cat /var/db/wsnetbsd/guest 2>/dev/null; :' 2>/dev/null); then
 		# Once per monitor, so a guest that keeps failing still starts.
 		if [ "$guest_has" != "$GUEST_ID" ] && [ -z "$guest_tried" ]; then
 			guest_tried=1
@@ -217,6 +258,11 @@ check_ready() {
 			fi
 			echo "wsnetbsd: could not update NetBSD's files" >&2
 		fi
+		# init prints the key before sshd starts, but the console can lag.
+		if [ -z "$pinned" ]; then
+			too_slow "NetBSD did not print its host key on the console"
+			return 0
+		fi
 		rc=0
 		# shellcheck disable=SC2046 # one argument per user
 		sync_guest_keys $(key_users) 2>/dev/null || rc=$?
@@ -226,9 +272,8 @@ check_ready() {
 		[ "$rc" = 0 ] || echo "wsnetbsd: could not set up the keys the guest calls into Alpine with" >&2
 		rm -f "$FAILED"
 		: > "$READY"
-	elif [ ! -f "$FAILED" ] && [ $(($(date +%s) - booted)) -ge 60 ]; then
-		echo "wsnetbsd: NetBSD's sshd does not answer, see $RUN/console.log" >&2
-		: > "$FAILED"
+	else
+		too_slow "NetBSD's sshd does not answer"
 	fi
 }
 
@@ -240,7 +285,7 @@ stop_vm() {
 	# shutdown(8) sleeps for several seconds, which loses the race against WSL
 	# stopping the distro 15 s after the last session ends. The halt runs
 	# detached because a halted guest never closes the ssh connection.
-	ssh_guest root -n netbsd '(sh /etc/rc.shutdown; /sbin/halt -lq) </dev/null >/dev/null 2>&1 &' >/dev/null 2>&1 || true
+	guest_ssh root -n netbsd '(sh /etc/rc.shutdown; /sbin/halt -lq) </dev/null >/dev/null 2>&1 &' >/dev/null 2>&1 || true
 	n=0
 	# microvm has no ACPI, so the guest halts but cannot power the VM off.
 	while [ "$n" -lt 120 ] && running && ! grep -q 'operating system has halted' "$RUN/console.log"; do
@@ -264,7 +309,8 @@ mount_homes() {
 		grep -q " $home fuse.sshfs " /proc/mounts && continue
 		sshfs -F /dev/null -p "$(cat "$SSH_PORT_FILE")" \
 			-o IdentityFile="$KEYS/$user",BatchMode=yes,LogLevel=ERROR \
-			-o StrictHostKeyChecking=no,UserKnownHostsFile=/dev/null \
+			-o HostKeyAlias=netbsd,HostKeyAlgorithms=ssh-ed25519,StrictHostKeyChecking=yes \
+			-o UserKnownHostsFile="$KNOWN_HOSTS",GlobalKnownHostsFile=/dev/null \
 			-o ServerAliveInterval=5,reconnect,allow_other,default_permissions,idmap=none \
 			"$user@127.0.0.1:$home" "$home" 9>&- ||
 			echo "wsnetbsd: could not mount the NetBSD $home" >&2

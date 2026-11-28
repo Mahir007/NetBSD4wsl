@@ -94,6 +94,27 @@ check "keeps root's key from other users" no \
 check "keeps hostcall's socket from other users" no \
 	"$($shell -c 'su smoke -c "ls /var/db/wsnetbsd/ctl/root" >/dev/null 2>&1 && echo yes || echo no')"
 
+# Each side's ssh accepts only the other's own host key. NetBSD's comes from
+# its console, where init prints it before anything a user put on the disk
+# can run.
+check "takes NetBSD's host key from its console" \
+	"$($shell -c 'ssh-keygen -y -f /etc/ssh/ssh_host_ed25519_key' | cut -d ' ' -f 2)" \
+	"$(cut -d ' ' -f 3 /run/wsnetbsd/known_hosts)"
+check "prints the host key before cron starts" yes \
+	"$(tr -d '\r' < /run/wsnetbsd/console.log | awk '
+		/wsnetbsd-host-key / && !k { k = NR }
+		/^Starting cron\.$/ && !c { c = NR }
+		END { if (k && c && k < c) print "yes" }')"
+cp /run/wsnetbsd/known_hosts /tmp/known_hosts
+ssh-keygen -q -t ed25519 -N '' -f /tmp/other-key
+echo "netbsd $(cut -d ' ' -f 1,2 /tmp/other-key.pub)" > /run/wsnetbsd/known_hosts
+check "refuses another host key for NetBSD" yes \
+	"$($shell -c true 2>&1 | grep -q 'Host key verification failed' && echo yes)"
+cp /tmp/known_hosts /run/wsnetbsd/known_hosts
+check "gives NetBSD Alpine's host key" \
+	"$(ssh-keygen -y -f /var/lib/wsnetbsd/ssh_host_ed25519_key | cut -d ' ' -f 2)" \
+	"$($shell -c "cut -d ' ' -f 3 /.wsl/known_hosts")"
+
 $shell -c 'nohup sh -c "echo forwarded | nc -N -l 8123" >/dev/null 2>&1 &'
 check "forwards listening ports" forwarded "$(eventually 'timeout 2 nc 127.0.0.1 8123 </dev/null')"
 $shell -c 'nohup sh -c "echo local | nc -N -l 127.0.0.1 8124" >/dev/null 2>&1 &'
@@ -117,10 +138,11 @@ until [ -S /tmp/.X11-unix/X0 ] || [ "$n" -gt 20 ]; do sleep 0.1; n=$((n + 1)); d
 check "sets DISPLAY when WSLg is there" 10.0.2.100:0 "$($shell -c 'echo $DISPLAY')"
 check "relays WSLg's X socket" relayed "$($shell -c 'timeout 5 nc -N 10.0.2.100 6000 </dev/null')"
 
-# Makes NetBSD's files look like an older release's. The next boot installs
-# this release's again.
+# Makes NetBSD's files look like an older release's, one that does not print
+# its host key. The next boot installs this release's again.
 $shell -c '
 	echo old > /var/db/wsnetbsd/guest
+	sed -i "/wsnetbsd-host-key/d" /usr/libexec/wsnetbsd/init
 	echo "# changed" >> /usr/local/bin/wslpath
 	touch /usr/libexec/wsnetbsd/dropped
 	echo ./usr/libexec/wsnetbsd/dropped >> /var/db/wsnetbsd/files
@@ -147,6 +169,8 @@ check "updates NetBSD's files at boot" yes \
 check "marks NetBSD's files as this release's" "$(sha256sum /usr/lib/wsnetbsd/guest.tar | cut -d' ' -f1)" \
 	"$($shell -c 'cat /var/db/wsnetbsd/guest')"
 check "puts back changed files" 0 "$($shell -c 'grep -c changed /usr/local/bin/wslpath')"
+check "updates a NetBSD that does not print its host key" 1 \
+	"$($shell -c 'grep -c wsnetbsd-host-key /usr/libexec/wsnetbsd/init')"
 check "removes files the release dropped" no \
 	"$($shell -c 'test -e /usr/libexec/wsnetbsd/dropped && echo yes || echo no')"
 check "puts back its settings" 1 "$($shell -c 'grep -c "^no_swap=YES$" /etc/rc.conf')"
