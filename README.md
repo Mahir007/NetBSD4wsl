@@ -47,7 +47,9 @@ apply it.
 
 ### Windows drives
 
-Windows drives are at `/mnt/c` and so on, as in other distributions.
+Windows drives are at `/mnt/c` and so on, as in other distributions. NetBSD
+gets the drives that are mounted in the Alpine layer when it starts, so one
+mounted later appears the next time NetBSD starts.
 
 ### Windows programs
 
