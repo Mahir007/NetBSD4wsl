@@ -159,9 +159,8 @@ wsl -d NetBSD -u root -e sh -c 'echo MAX_MEMORY_MIB=4096 >> /etc/wsnetbsd.conf'
 ```
 
 They apply the next time the distribution starts. Keep `IDLE_HALT_SECONDS`
-well under 15: WSL
-stops the distribution 15 seconds after the last session, and NetBSD needs
-about 3 seconds to halt.
+well under 15: WSL stops the distribution 15 seconds after the last session,
+and NetBSD needs about 3 seconds to halt.
 
 ### Disk
 
@@ -175,8 +174,9 @@ wsl -d NetBSD -u root -e /usr/libexec/wsnetbsd/compact
 
 It fills NetBSD's free space with zeros, which QEMU leaves out of the file.
 That takes about 20 minutes for 50 GB of free space, and until it finishes
-programs in NetBSD can run out of disk space. Windows gets the space back if the distribution's virtual
-disk is sparse: `wsl --manage NetBSD --set-sparse true`.
+programs in NetBSD can run out of disk space. Windows gets the space back if
+the distribution's virtual disk is sparse:
+`wsl --manage NetBSD --set-sparse true`.
 
 ## Upgrading
 
