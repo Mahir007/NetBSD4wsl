@@ -146,9 +146,29 @@ check "removes files the release dropped" no \
 check "puts back its settings" 1 "$($shell -c 'grep -c "^no_swap=YES$" /etc/rc.conf')"
 check "keeps the user's settings" "# mine" "$($shell -c 'tail -n 1 /etc/rc.conf')"
 
-# An upgrade to the same release, which CI mounts at /dist, stops NetBSD and
-# replaces the Alpine layer.
+# Upgrades to the same release, which CI mounts at /dist. They stop NetBSD
+# and replace the Alpine layer.
 for release in /dist/*.wsl; do :; done
+
+# WSL can stop the distribution partway through an upgrade. A tar in PATH,
+# standing in for the real one, ends this upgrade right after the release's
+# files are in.
+mkdir -p /tmp/stop-upgrade
+cat > /tmp/stop-upgrade/tar <<'EOF'
+#!/bin/sh
+/bin/tar "$@"
+rc=$?
+case " $* " in *" -C / "*) kill -9 "$PPID" ;; esac
+exit "$rc"
+EOF
+chmod 755 /tmp/stop-upgrade/tar
+PATH=/tmp/stop-upgrade:$PATH /usr/libexec/wsnetbsd/upgrade "$release" > /tmp/upgrade-stopped.log 2>&1
+check "stops the upgrade halfway for the test" 137 "$?"
+check "keeps the users when an upgrade stops halfway" "alice alice alice" \
+	"$(for f in passwd shadow group; do grep -o '^alice:' "/etc/$f" | tr -d :; done | xargs)"
+restart_monitor
+
+# This one runs to the end.
 $shell -c 'echo kept > /var/tmp/upgrade-test'
 echo '# kept' >> /etc/wsnetbsd.conf
 touch /usr/lib/wsnetbsd/dropped

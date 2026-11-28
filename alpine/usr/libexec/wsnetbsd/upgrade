@@ -17,6 +17,9 @@ LIB=/usr/lib/wsnetbsd
 # Left as they are: NetBSD's disk and keys, the files WSL writes, and mount
 # points. Paths in the archive, which have no leading slash.
 KEEP="var/lib/wsnetbsd etc/hosts etc/hostname etc/resolv.conf dev mnt proc run sys tmp"
+# Merged instead: the release's have the system's accounts, the installed
+# ones also the users adduser made.
+ACCOUNTS="etc/passwd etc/shadow etc/group"
 
 die() { echo "upgrade: $*" >&2; exit 1; }
 
@@ -36,8 +39,9 @@ if [ -z "${WSNETBSD_UPGRADE_TMP:-}" ]; then
 	trap 'rm -rf "$tmp"' EXIT
 	# Reading the whole archive checks it, so a damaged download stops here.
 	echo "Checking $1."
+	# shellcheck disable=SC2086 # one argument per file
 	archive | tar -xzf - -C "$tmp" usr/libexec/wsnetbsd/upgrade \
-		usr/lib/wsnetbsd/version usr/lib/wsnetbsd/files 2>/dev/null ||
+		usr/lib/wsnetbsd/version usr/lib/wsnetbsd/files $ACCOUNTS 2>/dev/null ||
 		die "$1 is damaged or not a wsNetBSD release"
 	export WSNETBSD_UPGRADE_TMP="$tmp"
 	exec sh "$tmp/usr/libexec/wsnetbsd/upgrade" "$file"
@@ -52,6 +56,11 @@ for s in "$SESSIONS"/*; do
 	# A login shell that was killed leaves its file behind.
 	kill -0 "${s##*/}" 2>/dev/null && die "close every NetBSD window first"
 done
+
+# An installed build from before the check took out the account files.
+# shellcheck disable=SC2086 # one argument per file
+[ -f "$tmp/etc/passwd" ] || archive | tar -xzf - -C "$tmp" $ACCOUNTS ||
+	die "could not read the accounts in $1"
 
 # A closed window or Ctrl-C no longer stops it halfway.
 trap '' HUP INT TERM
@@ -77,20 +86,21 @@ fi
 echo "wsnetbsd: upgrading to $to" >> "$RUN/monitor.log"
 : > "$FAILED"
 
-cp -p /etc/passwd /etc/shadow /etc/group "$tmp/"
 cp "$LIB/files" "$tmp/files.old" 2>/dev/null || : > "$tmp/files.old"
 cp "$LIB/netbsd-version" "$tmp/netbsd.old" 2>/dev/null || : > "$tmp/netbsd.old"
 guest_old=$(sha256sum "$LIB/guest.tar" 2>/dev/null | cut -d' ' -f1)
 
 set --
-for k in $KEEP; do set -- "$@" --exclude "$k"; done
+for k in $KEEP $ACCOUNTS; do set -- "$@" --exclude "$k"; done
 archive | tar -xzf - -C / "$@" || die "could not install $file. Run the upgrade again."
 
-# The release's account files have only the system's accounts. The old ones
-# also have the users adduser made, and their groups.
-for f in passwd shadow group; do
-	awk -F: 'NR == FNR { have[$1] = 1; next } !($1 in have)' "/etc/$f" "$tmp/$f" > "$tmp/$f.add"
-	cat "$tmp/$f.add" >> "/etc/$f"
+# The release's accounts, then the users and groups only the installed files
+# have. WSL can stop the distribution at any moment, so each file is replaced
+# whole, keeping its owner and mode.
+for f in $ACCOUNTS; do
+	cp -p "/$f" "/$f.wsnetbsd"
+	awk -F: 'NR == FNR { have[$1] = 1; print; next } !($1 in have)' "$tmp/$f" "/$f" > "/$f.wsnetbsd"
+	mv -f "/$f.wsnetbsd" "/$f"
 done
 
 # Files the old release had and this one does not. A path through a symlink
