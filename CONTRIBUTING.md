@@ -190,9 +190,12 @@ differ, because `mkimage.sh` makes a new file system each time.
 
 `mkimage.sh` cannot write FFS from Linux, so it boots NetBSD's live image as a
 builder VM. `build/provision.sh` runs inside it, creates the file system on a
-blank 64 GB sparse disk and extracts the sets into it. `mkdist.sh` converts
-the disk to qcow2, which holds only the blocks in use and boots without
-unpacking.
+blank 64 GB sparse disk and extracts the sets into it. Before it changes any
+file, it records the MD5 of each file from the etc and xetc sets in
+`/var/etcupdate`, in the format `etcupdate -a` reads. NetBSD's installer
+records none, and without them etcupdate asks about every file that a new
+version changes. `mkdist.sh` converts the disk to qcow2, which holds only the
+blocks in use and boots without unpacking.
 
 `mklauncher.sh` compiles wsldl from source, since the released `wsldl.exe` has
 no icon. `alpine/usr/lib/wsnetbsd/netbsd.ico` is the icon for the launcher and

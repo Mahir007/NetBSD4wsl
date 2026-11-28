@@ -129,6 +129,29 @@ check "describes the machine as WSL" "Windows Subsystem for Linux - NetBSD" \
 # shellcheck disable=SC2016 # expanded in the guest
 check "has CA certificates" yes "$($shell -c 'test -n "$(ls /etc/openssl/certs)" && echo yes')"
 
+# etcupdate, which sysupgrade runs with -a, installs a new version of a stock
+# file without asking when the file's md5 line matches the one kept in
+# /var/etcupdate. A file wsNetBSD changed no longer matches.
+# shellcheck disable=SC2016 # expanded in the guest
+check "keeps etcupdate's sums of the stock files" "yes no" \
+	"$($shell -c 'for f in /etc/services /etc/rc.conf; do
+		[ "$(md5 $f)" = "$(cat /var/etcupdate$f)" ] && echo yes || echo no
+	done' | xargs)"
+# A new etc set with a changed /etc/services. Nothing answers etcupdate, so
+# it would leave the file alone if it asked.
+# shellcheck disable=SC2016 # expanded in the guest
+timeout 120 $shell -c '
+	n=/tmp/newetc
+	rm -rf $n /tmp/etcupdate-temp
+	mkdir -p $n/etc/mtree
+	cp -p /etc/mtree/set.etc $n/etc/mtree/
+	cp -p /etc/services $n/etc/
+	echo "# from a newer release" >> $n/etc/services
+	tar -C $n -czf /tmp/newetc.tgz .
+	etcupdate -a -l -s /tmp/newetc.tgz -t /tmp/etcupdate-temp </dev/null' >/dev/null 2>&1
+check "updates a stock file in /etc without asking" "# from a newer release" \
+	"$($shell -c 'tail -n 1 /etc/services')"
+
 # Stands in for WSLg's X server: whatever listens on its socket gets the relay.
 mkdir -p /tmp/.X11-unix
 (echo relayed | nc -N -l -U /tmp/.X11-unix/X0) &

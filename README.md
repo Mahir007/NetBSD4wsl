@@ -226,10 +226,11 @@ Don't update the programs past `uname -r`: they would run on the older kernel.
 If a download stops moving, press Ctrl-C and run the same command again. It
 carries on where it stopped.
 
-At the end, etcupdate asks about each file in `/etc` that differs from the
-new version's. Keep yours (`d`) for `/etc/master.passwd` and `/etc/group`,
-which hold your users, and for files you changed. `i` installs the new
-version of the others. If you install the new version of a file with
+At the end, etcupdate installs the new version of each file in `/etc` that
+nobody has changed. Of the files you or wsNetBSD changed, it asks about those
+the new version changes too: `d` keeps yours, `i` installs the new version
+and `m` merges the two. Keep yours for `/etc/master.passwd` and `/etc/group`,
+which hold your users. If you install the new version of a file with
 wsNetBSD's settings in it, run `/usr/libexec/wsnetbsd/setup` to put them
 back.
 

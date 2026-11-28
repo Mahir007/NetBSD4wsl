@@ -20,6 +20,18 @@ dri=./usr/X11R7/lib/modules/dri
 tar -xJpf "$H/xserver.tar.xz" -C "$T" \
 	$dri/gallium_dri.so $dri/gallium_dri.so.0 $dri/swrast_dri.so $dri/swrast_dri.so.0
 
+# sysupgrade runs etcupdate -a, which installs a new version of a file from
+# the etc and xetc sets without asking while the file's MD5 matches the one
+# in /var/etcupdate. The installer records none. These are the stock files'
+# sums, in etcupdate's format, taken before anything below changes a file.
+for s in etc xetc; do
+	tar -tJf "$H/sets/$s.tar.xz"
+done | sed -n 's,^\./,/,p' | while read -r f; do
+	[ -f "$T$f" ] && [ ! -L "$T$f" ] && [ -s "$T$f" ] || continue
+	mkdir -p "$T/var/etcupdate${f%/*}"
+	md5 "$T$f" | sed "s,($T,(," > "$T/var/etcupdate$f"
+done
+
 chroot "$T" sh -c 'cd /dev && sh MAKEDEV all'
 # The installer normally does this. Without it HTTPS and pkg_add fail.
 chroot "$T" certctl rehash
