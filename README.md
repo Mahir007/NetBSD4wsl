@@ -207,16 +207,27 @@ NetBSD's kernel is in the Alpine layer, so an upgrade brings the release's
 kernel. NetBSD's programs are on its disk, and an upgrade leaves them as they
 are. When a release moves to a new NetBSD version, the upgrade says so.
 
-Update the programs to the version `uname -r` shows, with sysupgrade from
-pkgsrc, which the NetBSD Guide describes in
-[Upgrading NetBSD](https://www.netbsd.org/docs/guide/en/chap-upgrading.html):
+Update the programs to the version `uname -r` shows with sysupgrade, which
+the NetBSD Guide describes in
+[Upgrading NetBSD](https://www.netbsd.org/docs/guide/en/chap-upgrading.html).
+As root in NetBSD:
 
 ```
+PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All pkg_add sysupgrade
 sysupgrade -o KERNEL= auto https://cdn.netbsd.org/pub/NetBSD/NetBSD-$(uname -r)/amd64
 ```
 
 `-o KERNEL=` skips the kernel, since NetBSD does not boot the one on its disk.
 Don't update the programs past `uname -r`: they would run on the older kernel.
+If a download stops moving, press Ctrl-C and run the same command again. It
+carries on where it stopped.
+
+At the end, etcupdate asks about each file in `/etc` that differs from the
+new version's. Keep yours (`d`) for `/etc/master.passwd` and `/etc/group`,
+which hold your users, and for files you changed. `i` installs the new
+version of the others. If you install the new version of a file with
+wsNetBSD's settings in it, run `/usr/libexec/wsnetbsd/setup` to put them
+back.
 
 ## Backing up
 
