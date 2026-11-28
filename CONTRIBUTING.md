@@ -189,6 +189,12 @@ and rewrites both lock files. Alpine's mirrors delete packages that have been
 replaced, sooner or later. Once a pinned one is gone from the mirror and from
 `$WORK/dl`, the build stops and says to run `lock-apk.sh`.
 
+`packages.yml` runs `lock-apk.sh` every Monday and fails when the locks
+change. Its summary lists the new package builds, and the run has the new
+locks attached. Installs get Alpine's fixes only from a release, so commit
+the locks and make one. GitHub turns the schedule off in a public repository
+that has had no activity for 60 days.
+
 ### QEMU
 
 `build/qemu/microvm-wsl.mak` lists the devices QEMU is built with. QEMU's 9p

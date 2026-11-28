@@ -1,0 +1,53 @@
+name: Package updates
+
+# Alpine ships its fixes, security fixes among them, as new builds of its
+# packages. The release only takes them when build/apk-*.lock changes, so
+# this fails whenever lock-apk.sh would change the locks.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Resolve the packages again
+        run: |
+          # ci.yml's build container.
+          docker run --rm -v "$PWD:/src" -w /src -e WORK=/tmp/work \
+            alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf \
+            sh build/lock-apk.sh
+      - name: Compare with the locks
+        id: compare
+        run: |
+          if git diff --quiet -- build/apk-*.lock; then
+            echo "The pinned packages are Alpine's latest builds." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "Alpine has new builds of pinned packages. Commit the locks attached to this run, or run build/lock-apk.sh."
+            for f in build/apk-*.lock; do
+              git diff --quiet -- "$f" && continue
+              echo
+              echo "\`$f\`:"
+              echo
+              echo '```diff'
+              git diff --no-color -U0 -- "$f" | grep -E '^[-+][0-9a-f]' | sed -E 's/^([-+])[0-9a-f]{64}  /\1 /'
+              echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Alpine has new builds of pinned packages; the run's summary lists them."
+          exit 1
+      - uses: actions/upload-artifact@v7
+        if: failure() && steps.compare.outcome == 'failure'
+        with:
+          name: apk-locks
+          path: build/apk-*.lock
+          retention-days: 7
+          if-no-files-found: error
