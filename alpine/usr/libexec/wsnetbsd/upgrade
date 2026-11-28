@@ -156,6 +156,9 @@ exec 9>&-
 # The monitor would inherit the ignored signals, and the next upgrade could
 # not stop it.
 trap - HUP INT TERM
+# A login from now on waits for the new monitor, which can take a moment to
+# start, instead of failing at once.
+rm -f "$FAILED"
 /usr/libexec/wsnetbsd/vmctl boot
 
 echo "Done."
