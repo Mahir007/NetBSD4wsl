@@ -7,8 +7,9 @@
 #     --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" -v "$PWD/dist:/dist:ro" \
 #     wsnetbsd /bin/sh /test/smoke.sh
 # vmctl needs CAP_SYS_ADMIN, and no AppArmor profile, to mount the Windows
-# drives where QEMU shares them. /mnt/z stands in for a drive, /mnt/wslg for
-# the WSLg mounts that the guest must not see.
+# drives where QEMU shares them, and so does this test to stand in for an
+# older CPU. /mnt/z stands in for a drive, /mnt/wslg for the WSLg mounts that
+# the guest must not see.
 set -u
 shell=/usr/libexec/wsnetbsd/shell
 failed=0
@@ -34,9 +35,28 @@ eventually() {
 	done
 }
 
+# restart_monitor: starts the monitor, as WSL does when the distribution
+# starts, and waits until it lets logins through.
+restart_monitor() {
+	/usr/libexec/wsnetbsd/vmctl boot
+	_n=0
+	while [ "$_n" -lt 50 ] && [ -f /run/wsnetbsd/failed ]; do
+		sleep 0.1
+		_n=$((_n + 1))
+	done
+}
+
 /usr/libexec/wsnetbsd/vmctl boot
 sleep 1
 check "waits for a session to boot" stopped "$(/usr/libexec/wsnetbsd/vmctl status)"
+
+# A copy of /proc/cpuinfo without avx2 stands in for an older CPU.
+sed -E 's/ avx2( |$)/\1/' /proc/cpuinfo > /tmp/cpuinfo
+mount --bind /tmp/cpuinfo /proc/cpuinfo
+check "says when the CPU is too old" yes "$($shell -c true 2>&1 | grep -q 'lacks avx2\.' && echo yes)"
+umount /proc/cpuinfo
+# The monitor stops when NetBSD cannot boot.
+restart_monitor
 
 check "runs commands in NetBSD" NetBSD "$($shell -c 'uname -s')"
 $shell -c 'exit 7'

@@ -204,8 +204,9 @@ docker run --rm --device /dev/kvm --cap-add SYS_ADMIN --security-opt apparmor=un
   wsnetbsd /bin/sh /test/smoke.sh
 ```
 
-`vmctl` needs to mount to share the drives. `/mnt/z` stands in for a Windows
-drive, and `/mnt/wslg` for the mounts NetBSD must not see.
+`vmctl` needs to mount to share the drives, and the test mounts a copy of
+`/proc/cpuinfo` without AVX2 over the real one. `/mnt/z` stands in for a
+Windows drive, and `/mnt/wslg` for the mounts NetBSD must not see.
 
 Windows programs, Explorer access and the default user need a real WSL
 install. The `console` script needs a terminal, so the smoke test only checks

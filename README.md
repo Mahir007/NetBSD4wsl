@@ -268,6 +268,9 @@ nestedVirtualization=true
 
 Then run `wsl --shutdown` and start NetBSD again.
 
+If the log says `this CPU lacks avx2` or other instructions, the CPU is older
+than the [requirements](#requirements) allow, and wsNetBSD can't run on it.
+
 ### NetBSD boots but logins fail
 
 When NetBSD's ssh server does not answer, for example after a change to
