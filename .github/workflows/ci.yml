@@ -48,7 +48,10 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      # The whole history, to find the last commit to change guest/.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Version
         id: version
         env:
@@ -67,6 +70,7 @@ jobs:
             echo "version=$version"
             echo "profile=$profile"
             echo "epoch=$(git log -1 --format=%ct)"
+            echo "guest_epoch=$(git log -1 --format=%ct -- guest)"
           } >> "$GITHUB_OUTPUT"
       - name: Enable KVM
         run: |
@@ -94,13 +98,14 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           PROFILE: ${{ steps.version.outputs.profile }}
           SOURCE_DATE_EPOCH: ${{ steps.version.outputs.epoch }}
+          GUEST_EPOCH: ${{ steps.version.outputs.guest_epoch }}
           PROJECT_URL: ${{ github.server_url }}/${{ github.repository }}
           QEMU_CACHED: ${{ steps.qemu.outputs.cache-hit }}
         run: |
           # The image is the minirootfs of ALPINE_VERSION in build/common.sh,
           # which build/lock-apk.sh resolves the build's packages on.
           docker run --rm --device /dev/kvm -v "$PWD:/src" -w /src \
-            -e WORK=/src/work -e VERSION -e PROFILE -e SOURCE_DATE_EPOCH -e PROJECT_URL -e QEMU_CACHED \
+            -e WORK=/src/work -e VERSION -e PROFILE -e SOURCE_DATE_EPOCH -e GUEST_EPOCH -e PROJECT_URL -e QEMU_CACHED \
             alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf sh -euc '
               [ "$QEMU_CACHED" = true ] || sh build/mkqemu.sh
               sh build/mkimage.sh

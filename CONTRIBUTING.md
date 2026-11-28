@@ -120,7 +120,10 @@ the upgrade. It then removes the files that the old
 monitor.
 
 `mkimage.sh` packs `guest/` into `guest.tar`, which `provision.sh` installs
-in the image and `mkdist.sh` puts in `/usr/lib/wsnetbsd`. The guest keeps the
+in the image and `mkdist.sh` puts in `/usr/lib/wsnetbsd`. Its files get the
+time of the last commit to change `guest/`, so its hash changes only with
+them. CI passes that time in as `GUEST_EPOCH`, since git in the build
+container refuses a checkout another user owns. The guest keeps the
 hash of the tar it last installed in `/var/db/wsnetbsd/guest`, and its file
 list in `/var/db/wsnetbsd/files`. When the hash differs from the Alpine
 layer's tar, the monitor installs the tar over ssh, removes the files the old

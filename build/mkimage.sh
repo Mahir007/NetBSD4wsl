@@ -41,7 +41,7 @@ find "$G" -type f -exec chmod 644 {} +
 chmod 555 "$G/etc/rc.d/wsnetbsd" "$G"/usr/libexec/wsnetbsd/* "$G"/usr/local/bin/*
 (cd "$G" && find . -type f | LC_ALL=C sort) |
 	tar -C "$G" -cf "$WORK/out/guest.tar" --format=ustar --no-recursion \
-		--owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -T -
+		--owner=0 --group=0 --numeric-owner --mtime="@$GUEST_EPOCH" -T -
 cp "$WORK/out/guest.tar" "$SHARE/"
 sha256sum "$WORK/out/guest.tar" | cut -d' ' -f1 > "$SHARE/guest.id"
 

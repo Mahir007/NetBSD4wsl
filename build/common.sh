@@ -54,6 +54,11 @@ CPU_LEVEL=v3
 ROOT=$(dirname "$(dirname "$(readlink -f "$0")")")
 # The time files in the archives get: SOURCE_DATE_EPOCH, or the commit's.
 EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)}
+# The time guest.tar's files get: GUEST_EPOCH, or that of the last commit to
+# change guest/. The monitor updates NetBSD's files when the tar's hash
+# changes, so the hash changes only with them.
+GUEST_EPOCH=${GUEST_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct -- guest 2>/dev/null || true)}
+GUEST_EPOCH=${GUEST_EPOCH:-$EPOCH}
 WORK=${WORK:-/var/tmp/wsnetbsd-build}
 DL=$WORK/dl
 
