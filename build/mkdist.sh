@@ -56,6 +56,10 @@ log "converting the NetBSD disk"
 qemu-img convert -O qcow2 "$OUT/root.img" "$R/var/lib/wsnetbsd/root.qcow2"
 # The guest keeps its users' keys on it.
 chmod 600 "$R/var/lib/wsnetbsd/root.qcow2"
+# Each symlink and its target, which an upgrade makes itself.
+(cd "$R" && find . -type l | sed 's|^\./||' | LC_ALL=C sort |
+	while IFS= read -r l; do printf '%s\t%s\n' "$l" "$(readlink "$l")"; done) > "$WORK/links"
+mv "$WORK/links" "$R/usr/lib/wsnetbsd/links"
 # Everything but directories. An upgrade removes the files that the old
 # release's list has and the new one's lacks.
 (cd "$R" && find . ! -type d | sed 's|^\./||' | LC_ALL=C sort) > "$WORK/files"

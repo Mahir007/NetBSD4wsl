@@ -110,14 +110,21 @@ temporary directory. Each release decides how it is installed that way. The
 archive's copy must not source the installed scripts, which are the old
 release's.
 
-That copy stops the monitor and NetBSD and extracts the archive over `/`,
-except the paths in its `KEEP` list and the account files. `/etc/passwd`,
-`/etc/shadow` and `/etc/group` get the release's accounts plus the users and
-groups only the installed files have. Each is written to a new file and
-renamed over the old one, so the users are never missing, wherever WSL stops
-the upgrade. It then removes the files that the old
-`/usr/lib/wsnetbsd/files` lists and the new one does not, and starts the new
-monitor.
+That copy stops the monitor and NetBSD, writes the version it installs to
+`/var/lib/wsnetbsd/upgrading`, and extracts the archive over `/`, except the
+paths in its `KEEP` list, the account files and the symlinks. busybox tar
+removes each old symlink to an absolute path when it reaches it, and makes
+the new one only at the end. `/bin/sh` and the other busybox commands are
+such symlinks, so they would be missing until then. `mkdist.sh` lists the
+release's symlinks in `/usr/lib/wsnetbsd/links`, and the upgrade makes each
+one that changed beside its path and renames it over the old one.
+`/etc/passwd`, `/etc/shadow` and `/etc/group` get the release's accounts
+plus the users and groups only the installed files have. Each is written to
+a new file and renamed over the old one, so the users are never missing,
+wherever WSL stops the upgrade. It then removes the files that the old
+`/usr/lib/wsnetbsd/files` lists and the new one does not, removes
+`upgrading`, and starts the new monitor. While `upgrading` exists, `vmctl`
+does not start NetBSD and says to run the upgrade again.
 
 `mkimage.sh` packs `guest/` into `guest.tar`, which `provision.sh` installs
 in the image and `mkdist.sh` puts in `/usr/lib/wsnetbsd`. Its files get the
@@ -206,8 +213,9 @@ entries.
 
 `test/smoke.sh` boots the rootfs as a container and checks sessions, users,
 the guest's calls into Alpine, port forwarding, the idle halt, the update of
-NetBSD's files, and two upgrades to the same release, which it reads from
-`/dist`. It stops the first one halfway:
+NetBSD's files, and upgrades to the same release, which it reads from
+`/dist`: one that runs to the end, and one that it stops partway and then
+runs again:
 
 ```
 docker import "$WORK/out/dist/NetBSD-VERSION.wsl" wsnetbsd

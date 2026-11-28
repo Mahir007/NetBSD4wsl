@@ -149,26 +149,6 @@ check "keeps the user's settings" "# mine" "$($shell -c 'tail -n 1 /etc/rc.conf'
 # Upgrades to the same release, which CI mounts at /dist. They stop NetBSD
 # and replace the Alpine layer.
 for release in /dist/*.wsl; do :; done
-
-# WSL can stop the distribution partway through an upgrade. A tar in PATH,
-# standing in for the real one, ends this upgrade right after the release's
-# files are in.
-mkdir -p /tmp/stop-upgrade
-cat > /tmp/stop-upgrade/tar <<'EOF'
-#!/bin/sh
-/bin/tar "$@"
-rc=$?
-case " $* " in *" -C / "*) kill -9 "$PPID" ;; esac
-exit "$rc"
-EOF
-chmod 755 /tmp/stop-upgrade/tar
-PATH=/tmp/stop-upgrade:$PATH /usr/libexec/wsnetbsd/upgrade "$release" > /tmp/upgrade-stopped.log 2>&1
-check "stops the upgrade halfway for the test" 137 "$?"
-check "keeps the users when an upgrade stops halfway" "alice alice alice" \
-	"$(for f in passwd shadow group; do grep -o '^alice:' "/etc/$f" | tr -d :; done | xargs)"
-restart_monitor
-
-# This one runs to the end.
 $shell -c 'echo kept > /var/tmp/upgrade-test'
 echo '# kept' >> /etc/wsnetbsd.conf
 touch /usr/lib/wsnetbsd/dropped
@@ -185,6 +165,42 @@ check "keeps NetBSD's disk after an upgrade" kept "$($shell -c 'cat /var/tmp/upg
 check "keeps the settings after an upgrade" "# kept" "$(tail -n 1 /etc/wsnetbsd.conf)"
 check "removes files the release dropped from Alpine" no \
 	"$([ -e /usr/lib/wsnetbsd/dropped ] && echo yes || echo no)"
+
+# WSL can stop the distribution partway through an upgrade. A tar in PATH,
+# standing in for the real one, ends this upgrade once the extraction has
+# replaced /usr/bin/ssh, which comes after /bin and /etc. It runs busybox
+# by its own name, since the extraction replaces the links to it.
+mkdir -p /tmp/stop-upgrade
+cat > /tmp/stop-upgrade/tar <<'EOF'
+#!/bin/sh
+case " $* " in *" -C / "*) ;; *) exec /bin/busybox tar "$@" ;; esac
+# The release's ssh has the archive's time.
+/bin/busybox touch -t 200001010000 /usr/bin/ssh
+was=$(/bin/busybox stat -c %Y /usr/bin/ssh)
+# A background job's stdin is /dev/null, so the archive comes in on 3.
+exec 3<&0
+/bin/busybox tar "$@" <&3 3<&- &
+while [ "$(/bin/busybox stat -c %Y /usr/bin/ssh 2>/dev/null)" = "$was" ]; do
+	kill -0 $! 2>/dev/null || exit 1
+	/bin/busybox sleep 0.1
+done
+kill -9 "$PPID" $!
+EOF
+chmod 755 /tmp/stop-upgrade/tar
+PATH=/tmp/stop-upgrade:$PATH /usr/libexec/wsnetbsd/upgrade "$release" > /tmp/upgrade-stopped.log 2>&1
+check "stops an upgrade partway for the test" 137 "$?"
+check "keeps the users when an upgrade stops partway" "alice alice alice" \
+	"$(for f in passwd shadow group; do grep -o '^alice:' "/etc/$f" | tr -d :; done | xargs)"
+check "keeps busybox's commands when an upgrade stops partway" yes \
+	"$(/bin/sh -c 'cat /dev/null && echo yes' 2>/dev/null)"
+restart_monitor
+check "says when an upgrade did not finish" yes \
+	"$($shell -c true 2>&1 | grep -q 'did not finish' && echo yes)"
+/usr/libexec/wsnetbsd/upgrade "$release" > /tmp/upgrade-again.log 2>&1
+rc=$?
+check "finishes an upgrade that stopped partway" 0 "$rc"
+[ "$rc" = 0 ] || sed 's/^/  /' /tmp/upgrade-again.log
+check "starts NetBSD after that" kept "$($shell -c 'cat /var/tmp/upgrade-test')"
 
 if [ "$failed" != 0 ]; then
 	for f in /tmp/monitor-before-upgrade.log /run/wsnetbsd/monitor.log; do

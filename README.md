@@ -188,7 +188,9 @@ wsl -d NetBSD -u root -e /usr/libexec/wsnetbsd/upgrade NetBSD-VERSION.wsl
 The upgrade replaces the Alpine layer, which holds QEMU and NetBSD's kernel.
 It keeps NetBSD's disk, the users and `/etc/wsnetbsd.conf`. Changes to the
 release's own files in the Alpine layer are lost, and packages added there
-with apk need adding again.
+with apk need adding again. If the upgrade stops before it says `Done.`,
+for example because Windows restarted, NetBSD doesn't start until you run
+it again.
 
 If the release changes wsNetBSD's files in NetBSD, NetBSD installs them the
 next time it starts, then restarts with them, which adds a few seconds. They

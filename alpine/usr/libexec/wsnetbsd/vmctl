@@ -98,6 +98,11 @@ unshare_drives() {
 }
 
 boot_vm() {
+	# Left by an upgrade that stopped partway.
+	if [ -f "$STATE/upgrading" ]; then
+		echo "wsnetbsd: the upgrade to $(cat "$STATE/upgrading") did not finish. Run the upgrade again." >&2
+		return 1
+	fi
 	# QEMU is built for x86-64-v3 CPUs and would crash on an older one.
 	missing=
 	for f in avx avx2 bmi1 bmi2 f16c fma abm movbe xsave; do
