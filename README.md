@@ -200,8 +200,10 @@ are `/etc/rc.d/wsnetbsd`, `/usr/libexec/wsnetbsd`, `winexec` and `wslpath` in
 `/usr/local/bin`, and the lines from `# Begin wsNetBSD's settings` to
 `# End wsNetBSD's settings` in `/etc/rc.conf`, `/etc/fstab`,
 `/etc/resolv.conf`, `/etc/sysctl.conf` and `/etc/ssh/sshd_config`. To change
-one of those settings, add a line after the end line, or in `sshd_config`
-before the begin line.
+one of those settings in `rc.conf` or `sysctl.conf`, set it again after the
+end line. In `sshd_config`, set it before the begin line, since sshd takes
+the first value it reads. Lines you add to `fstab` and `resolv.conf` are
+kept, but wsNetBSD's stay in effect alongside them.
 
 ### Updating NetBSD
 
