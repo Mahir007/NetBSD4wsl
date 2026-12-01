@@ -85,11 +85,17 @@ jobs:
           *-*) version=$INPUT+${SHA::7} profile=release ;;
           *) version=$INPUT profile=release ;;
           esac
+          # QEMU's cache is keyed on the settings in build/common.sh that
+          # mkqemu.sh uses, not on the whole file.
+          qemu_settings=$(grep -E '^(QEMU_VERSION|QEMU_SHA512|CPU_LEVEL)=' build/common.sh)
+          [ "$(echo "$qemu_settings" | wc -l)" = 3 ] ||
+            { echo "::error::build/common.sh lacks a setting that QEMU's cache key uses"; exit 1; }
           {
             echo "version=$version"
             echo "profile=$profile"
             echo "epoch=$(git log -1 --format=%ct)"
             echo "guest_epoch=$(git log -1 --format=%ct -- guest build/mount_9p)"
+            echo "qemu_settings=$(echo "$qemu_settings" | sha256sum | cut -c1-16)"
           } >> "$GITHUB_OUTPUT"
       - name: Enable KVM
         run: |
@@ -111,7 +117,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: work/out/qemu
-          key: qemu-${{ steps.version.outputs.profile }}-${{ hashFiles('build/common.sh', 'build/mkqemu.sh', 'build/qemu/**', 'build/apk-build.lock') }}
+          key: qemu-${{ steps.version.outputs.profile }}-${{ steps.version.outputs.qemu_settings }}-${{ hashFiles('build/mkqemu.sh', 'build/qemu/**', 'build/apk-build.lock') }}
       - name: Build
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -151,7 +157,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: work/out/qemu
-          key: qemu-${{ steps.version.outputs.profile }}-${{ hashFiles('build/common.sh', 'build/mkqemu.sh', 'build/qemu/**', 'build/apk-build.lock') }}
+          key: ${{ steps.qemu.outputs.cache-primary-key }}
       - name: Summarize
         env:
           VERSION: ${{ steps.version.outputs.version }}
