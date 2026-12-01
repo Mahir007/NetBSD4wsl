@@ -215,11 +215,8 @@ check "has the time zones WSL needs" yes "$([ -f /usr/share/zoneinfo/Asia/Tokyo 
 echo Asia/Tokyo > /etc/timezone
 
 # Makes NetBSD's files look like an older release's, one that does not print
-# its host key and whose image had no pkgin. The next boot installs this
-# release's again.
+# its host key. The next boot installs this release's again.
 $shell -c '
-	pkg_delete pkgin >/dev/null
-	rm -f /var/db/wsnetbsd/pkgin /usr/pkg/etc/pkgin/repositories.conf
 	echo old > /var/db/wsnetbsd/guest
 	sed -i "/wsnetbsd-host-key/d" /usr/libexec/wsnetbsd/init
 	echo "# changed" >> /usr/local/bin/wslpath
@@ -260,14 +257,6 @@ check "removes files the release dropped" no \
 	"$($shell -c 'test -e /usr/libexec/wsnetbsd/dropped && echo yes || echo no')"
 check "puts back its settings" 1 "$($shell -c 'grep -c "^no_swap=YES$" /etc/rc.conf')"
 check "keeps the user's settings" "# mine" "$($shell -c 'tail -n 1 /etc/rc.conf')"
-# From pkgsrc's server, in the background.
-n=0
-until $shell -c 'pkgin -v' >/dev/null 2>&1 || [ "$n" -ge 60 ]; do
-	sleep 1
-	n=$((n + 1))
-done
-check "adds pkgin to an install without it" "pkgin 1" \
-	"$($shell -c 'pkgin -v | cut -d " " -f 1; grep -c "^https://" /usr/pkg/etc/pkgin/repositories.conf' | xargs)"
 
 # The guest asks for the time zone every 30 seconds or so.
 echo Asia/Kolkata > /etc/timezone

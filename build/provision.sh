@@ -1,9 +1,9 @@
 #!/bin/sh
 # provision.sh sets|guest: runs inside the builder VM, in two stages. ld1 is
 # the blank target disk; the build share is mounted at /tmp/h.
-#   sets   makes the file system, installs the sets and builds mount_9p,
-#          which mkimage.sh then adds to guest.tar
-#   guest  installs guest.tar and pkgin, and finishes the disk
+#   sets   makes the file system, installs the sets and pkgin, and builds
+#          mount_9p, which mkimage.sh then adds to guest.tar
+#   guest  installs guest.tar and finishes the disk
 set -eu
 H=/tmp/h
 T=/tmp/t
@@ -40,6 +40,18 @@ sets() {
 	# The installer normally does this. Without it HTTPS and pkg_add fail.
 	chroot "$T" certctl rehash
 
+	# pkgin, which NetBSD's installer offers too. It takes packages for the
+	# NetBSD version `uname -r` shows, that of the kernel wsNetBSD boots.
+	echo "installing pkgin"
+	rm -rf "$T/tmp/packages"
+	cp -R "$H/packages" "$T/tmp/packages"
+	chroot "$T" env PKG_PATH=/tmp/packages pkg_add pkgin
+	rm -rf "$T/tmp/packages"
+	cat > "$T/usr/pkg/etc/pkgin/repositories.conf" <<'EOF'
+# pkgsrc's binary packages for the NetBSD version `uname -r` shows.
+https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$arch/$osrelease/All
+EOF
+
 	# mount_9p with wsNetBSD's patch, built with the compiler and libraries
 	# from the sets, and the defines NetBSD's makefiles give it.
 	echo "building mount_9p"
@@ -61,13 +73,6 @@ guest() {
 	tar -tf "$H/guest.tar" | LC_ALL=C sort > "$T/var/db/wsnetbsd/files"
 	cp "$H/guest.id" "$T/var/db/wsnetbsd/guest"
 	chroot "$T" /bin/sh /usr/libexec/wsnetbsd/setup
-
-	# pkgin, from the packages build/pkgsrc.lock pins.
-	echo "installing pkgin"
-	rm -rf "$T/tmp/packages"
-	cp -R "$H/packages" "$T/tmp/packages"
-	chroot "$T" /usr/libexec/wsnetbsd/add-pkgin /tmp/packages
-	rm -rf "$T/tmp/packages"
 
 	# Not in setup: upgrades leave home directories alone. New users copy
 	# these from /etc/skel.
