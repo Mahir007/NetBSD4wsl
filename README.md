@@ -12,27 +12,27 @@ with the first session and halts a few seconds after the last one ends.
 
 - Windows 11 on an x64 CPU with AVX2 (x86-64-v3: Intel Core from Haswell on,
   AMD from Excavator on), with virtualization enabled in the firmware
-- An up-to-date WSL (`wsl --update`)
+- WSL 2.4.4 or later (`wsl --update`)
 - Nested virtualization in WSL, which Windows 11 enables by default
 
 ## Install
 
-Download `NetBSD-VERSION.zip` from the releases page and extract it where the
-distribution should live; its disk is stored in the same folder. Run
-`NetBSD.exe`. The first run installs the distribution. The next one asks for a
-user name for NetBSD.
-
-Or install the `.wsl` file, which WSL stores in its usual place. WSL asks for
-the user name on the first launch:
+Download `NetBSD-VERSION.wsl` from the releases page and install it:
 
 ```
 wsl --install --from-file NetBSD-VERSION.wsl
 ```
 
+WSL asks for a user name for NetBSD on the first launch.
+
+Or download `NetBSD-VERSION.zip` and extract it where the distribution
+should live; its disk is stored in the same folder. Run `NetBSD.exe`. The
+first run installs the distribution, and the next one asks for the user name.
+
 ## Quick start
 
 ```
-NetBSD.exe                 # or: wsl -d NetBSD
+wsl -d NetBSD              # or NetBSD.exe from the .zip
 wsl -d NetBSD uname -a
 dir | wsl -d NetBSD wc -l
 ```
@@ -172,9 +172,11 @@ For example:
 wsl -d NetBSD -u root -e sh -c 'echo MAX_MEMORY_MIB=4096 >> /etc/wsnetbsd.conf'
 ```
 
-They apply the next time the distribution starts. Keep `IDLE_HALT_SECONDS`
-well under 15: WSL stops the distribution 15 seconds after the last session,
-and NetBSD needs about 3 seconds to halt.
+They apply the next time the distribution starts. WSL stops the distribution
+15 seconds after the last session, or after the milliseconds that
+`instanceIdleTimeout` in the `[general]` section of
+`%USERPROFILE%\.wslconfig` sets. NetBSD needs about 3 seconds to halt, so
+keep `IDLE_HALT_SECONDS` well under that.
 
 ### Disk
 
