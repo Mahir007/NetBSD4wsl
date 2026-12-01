@@ -78,6 +78,12 @@ check "has a login prompt on the console" yes \
 check "maps users with the same uid" "alice 1000" "$(su alice -c 'id -un; id -u' | xargs)"
 check "calls into Alpine" yes \
 	"$(su alice -c '/usr/libexec/wsnetbsd/hostcall time' | grep -qx '[0-9]*' && echo yes)"
+# WSL makes uid 1000 the default user when first-run setup exits with 0, so
+# setup must not finish without a user.
+printf '\n\n' | /usr/libexec/wsnetbsd/oobe >/dev/null 2>&1
+rc=$?
+check "requires a user name at first run" "1 no" \
+	"$rc $([ -e /var/lib/wsnetbsd/oobe-done ] && echo yes || echo no)"
 # Answers as WSL's wslpath does while vmctl has the drives mounted a second
 # time for QEMU: it names that mount.
 printf '#!/bin/sh\necho /var/lib/wsnetbsd/drives/z/smoke\n' > /usr/bin/wslpath

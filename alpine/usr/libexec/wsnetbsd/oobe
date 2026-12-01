@@ -2,6 +2,10 @@
 # First-run setup: creates the default user. The login shell runs this on
 # root's first interactive login. `wsl --install --from-file` runs it through
 # /etc/wsl-distribution.conf instead.
+#
+# A name is required. WSL makes uid 1000 the default user once this exits
+# with 0, so exiting with 0 and no user would leave the distribution with a
+# default user that does not exist.
 # shellcheck source=common
 . /usr/libexec/wsnetbsd/common
 
@@ -13,20 +17,17 @@ session_begin || exit 1
 
 cat <<'EOF'
 Create a default user for NetBSD. The name does not need to match your
-Windows user name. Leave it empty to keep logging in as root.
+Windows user name.
 EOF
-name=
 while :; do
 	printf 'User name: '
 	read -r name || exit 1
-	[ -n "$name" ] || break
+	[ -n "$name" ] || continue
 	/usr/libexec/wsnetbsd/adduser "$name" >/dev/null && break
 done
 
-if [ -n "$name" ]; then
-	# Setting the default user makes WSL stop the distro at once, so the
-	# monitor does it after the VM next halts with no sessions left.
-	printf '%s %s\n' "$name" "${WSL_DISTRO_NAME:-NetBSD}" > "$STATE/default-user"
-	echo "Logged in as $name. Use su or 'wsl -u root' for root."
-fi
+# Setting the default user makes WSL stop the distro at once, so the
+# monitor does it after the VM next halts with no sessions left.
+printf '%s %s\n' "$name" "${WSL_DISTRO_NAME:-NetBSD}" > "$STATE/default-user"
+echo "Logged in as $name. Use su or 'wsl -u root' for root."
 printf '%s\n' "$name" > "$STATE/oobe-done"
