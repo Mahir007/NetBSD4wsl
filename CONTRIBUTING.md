@@ -301,6 +301,13 @@ the archives in an Alpine container and runs the smoke test. On Windows, it
 checks the archive's contents and that the rootfs and `NetBSD.exe --version`
 report the built version.
 
+A push builds with the `fast` profile. To try the `release` profile before
+tagging, run CI by hand with a release candidate's version:
+
+```
+gh workflow run ci.yml --ref BRANCH -f version=1.0.0-rc.1
+```
+
 Pushing a tag runs `release.yml`, which builds through `ci.yml` and publishes
 that build. A release is tagged `vX.Y.Z`, a pre-release `vX.Y.Z-alpha.N`,
 `vX.Y.Z-beta.N` or `vX.Y.Z-rc.N`. A pre-release build's version ends in

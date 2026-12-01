@@ -4,7 +4,15 @@ on:
   push:
     branches: ['**']
     paths-ignore: ['**.md', LICENSE]
+  # A version such as 1.0.0-rc.1 builds with the release profile, as its tag
+  # would, so a release build can be tried before tagging.
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build, which picks the profile. Empty for a development build.
+        required: false
+        type: string
+        default: ''
   workflow_call:
     inputs:
       version:
