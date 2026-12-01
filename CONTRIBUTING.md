@@ -197,7 +197,8 @@ alpha and beta versions with `fast`, and release candidates and releases with
 
 The archives list their files in a fixed order, with numeric owners and the
 commit's time, or `SOURCE_DATE_EPOCH`. Two builds of the same commit still
-differ, because `mkimage.sh` makes a new file system each time.
+differ, because `mkimage.sh` makes a new file system each time, unless CI
+reuses a cached disk.
 
 `mkimage.sh` cannot write FFS from Linux, so it boots NetBSD's live image as a
 builder VM. `build/provision.sh` runs inside it, creates the file system on a
@@ -302,6 +303,12 @@ repository.
 the archives in an Alpine container and runs the smoke test. On Windows, it
 checks the archive's contents and that the rootfs and `NetBSD.exe --version`
 report the built version.
+
+The build reuses what it can from GitHub's cache: the downloads, QEMU's
+source, NetBSD's files, QEMU and the NetBSD disk. Each is cached under a key
+from `build/cache-keys.sh`, a hash of the files and settings it is made from.
+A push that changes none of the disk's skips the builder VM. Only `main` saves
+to the cache, and branches and tags restore from it.
 
 A push builds with the `fast` profile. To try the `release` profile before
 tagging, run CI by hand with a release candidate's version:

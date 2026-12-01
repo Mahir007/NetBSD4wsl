@@ -2,6 +2,9 @@
 # Builds the NetBSD root disk, root.qcow2, and the kernel and guest.tar that go
 # with it, in $WORK/out. Linux cannot write FFS, so the official live image
 # runs as a builder VM and provisions a blank disk.
+#
+# CI caches the result under a key from build/cache-keys.sh, which lists the
+# files and settings it is made from.
 set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"

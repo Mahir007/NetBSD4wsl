@@ -85,40 +85,65 @@ jobs:
           *-*) version=$INPUT+${SHA::7} profile=release ;;
           *) version=$INPUT profile=release ;;
           esac
-          # QEMU's cache is keyed on the settings in build/common.sh that
-          # mkqemu.sh uses, not on the whole file.
-          qemu_settings=$(grep -E '^(QEMU_VERSION|QEMU_SHA512|CPU_LEVEL)=' build/common.sh)
-          [ "$(echo "$qemu_settings" | wc -l)" = 3 ] ||
-            { echo "::error::build/common.sh lacks a setting that QEMU's cache key uses"; exit 1; }
           {
             echo "version=$version"
             echo "profile=$profile"
             echo "epoch=$(git log -1 --format=%ct)"
             echo "guest_epoch=$(git log -1 --format=%ct -- guest build/mount_9p)"
-            echo "qemu_settings=$(echo "$qemu_settings" | sha256sum | cut -c1-16)"
           } >> "$GITHUB_OUTPUT"
+      - name: Cache keys
+        id: keys
+        env:
+          PROFILE: ${{ steps.version.outputs.profile }}
+        run: sh build/cache-keys.sh "$PROFILE" >> "$GITHUB_OUTPUT"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
             sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # NetBSD sets, the live image, QEMU's and mount_9p's source, Alpine's
-      # and pkgsrc's packages and the wsldl downloads, all checked against
-      # pinned hashes, with Go's module and build caches.
+      # The caches hold downloads checked against pinned hashes, and what the
+      # build makes from them. build/cache-keys.sh says what each key covers.
+      # A cache this build doesn't need is only looked up, which keeps GitHub
+      # from removing it after a week unused.
       - name: Restore downloads
         id: dl
         uses: actions/cache/restore@v6
         with:
           path: work/dl
-          key: dl-${{ hashFiles('build/common.sh', 'build/netbsd-*.sha512', 'build/*.lock', 'build/mount_9p/sources.sha256') }}
-          restore-keys: dl-
+          key: ${{ steps.keys.outputs.downloads }}
+          restore-keys: downloads-
       - name: Restore QEMU
         id: qemu
         uses: actions/cache/restore@v6
         with:
           path: work/out/qemu
-          key: qemu-${{ steps.version.outputs.profile }}-${{ steps.version.outputs.qemu_settings }}-${{ hashFiles('build/mkqemu.sh', 'build/qemu/**', 'build/apk-build.lock') }}
+          key: ${{ steps.keys.outputs.qemu }}
+      # To build QEMU, and to publish with a build that has a version.
+      - name: Restore QEMU's source
+        id: qemu_src
+        uses: actions/cache/restore@v6
+        with:
+          path: work/dl-qemu
+          key: ${{ steps.keys.outputs.qemu_src }}
+          lookup-only: ${{ steps.qemu.outputs.cache-hit == 'true' && inputs.version == '' }}
+      - name: Restore the disk
+        id: image
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            work/out/root.qcow2
+            work/out/guest.tar
+            work/out/kernel
+          key: ${{ steps.keys.outputs.image }}
+      # To build the disk.
+      - name: Restore NetBSD's files
+        id: netbsd
+        uses: actions/cache/restore@v6
+        with:
+          path: work/dl-netbsd
+          key: ${{ steps.keys.outputs.netbsd }}
+          lookup-only: ${{ steps.image.outputs.cache-hit == 'true' }}
       - name: Build
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -127,15 +152,17 @@ jobs:
           GUEST_EPOCH: ${{ steps.version.outputs.guest_epoch }}
           PROJECT_URL: ${{ github.server_url }}/${{ github.repository }}
           QEMU_CACHED: ${{ steps.qemu.outputs.cache-hit }}
+          IMAGE_CACHED: ${{ steps.image.outputs.cache-hit }}
         run: |
           # The image is the minirootfs of ALPINE_VERSION in build/common.sh,
           # which build/lock-apk.sh resolves the build's packages on.
           # packages.yml runs lock-apk.sh in the same image.
           docker run --rm --device /dev/kvm -v "$PWD:/src" -w /src \
-            -e WORK=/src/work -e VERSION -e PROFILE -e SOURCE_DATE_EPOCH -e GUEST_EPOCH -e PROJECT_URL -e QEMU_CACHED \
+            -e WORK=/src/work -e VERSION -e PROFILE -e SOURCE_DATE_EPOCH -e GUEST_EPOCH -e PROJECT_URL \
+            -e QEMU_CACHED -e IMAGE_CACHED \
             alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf sh -euc '
               [ "$QEMU_CACHED" = true ] || sh build/mkqemu.sh
-              sh build/mkimage.sh
+              [ "$IMAGE_CACHED" = true ] || sh build/mkimage.sh
               sh build/mklauncher.sh
               sh build/mkdist.sh'
           sudo chown -R "$(id -u):$(id -g)" work
@@ -161,6 +188,32 @@ jobs:
         with:
           path: work/out/qemu
           key: ${{ steps.qemu.outputs.cache-primary-key }}
+      # Only if the build used QEMU's source, rather than looking it up.
+      - name: Save QEMU's source
+        if: >-
+          github.ref == 'refs/heads/main' && steps.qemu_src.outputs.cache-hit != 'true' &&
+          (steps.qemu.outputs.cache-hit != 'true' || inputs.version != '')
+        uses: actions/cache/save@v6
+        with:
+          path: work/dl-qemu
+          key: ${{ steps.qemu_src.outputs.cache-primary-key }}
+      - name: Save the disk
+        if: github.ref == 'refs/heads/main' && steps.image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            work/out/root.qcow2
+            work/out/guest.tar
+            work/out/kernel
+          key: ${{ steps.image.outputs.cache-primary-key }}
+      - name: Save NetBSD's files
+        if: >-
+          github.ref == 'refs/heads/main' && steps.netbsd.outputs.cache-hit != 'true' &&
+          steps.image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: work/dl-netbsd
+          key: ${{ steps.netbsd.outputs.cache-primary-key }}
       - name: Summarize
         env:
           VERSION: ${{ steps.version.outputs.version }}

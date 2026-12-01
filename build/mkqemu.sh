@@ -2,10 +2,8 @@
 # Builds a QEMU that can only run a KVM microvm with the devices this project
 # uses. Run on Alpine, so the binary links against the libraries in the rootfs.
 #
-# CI keys its cache of the result on this file, build/qemu, apk-build.lock,
-# the profile, and QEMU_VERSION, QEMU_SHA512 and CPU_LEVEL from common.sh.
-# Add any other setting from common.sh that this script starts to use to the
-# key in ci.yml.
+# CI caches the result under a key from build/cache-keys.sh, which lists the
+# files and settings it is made from.
 set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
