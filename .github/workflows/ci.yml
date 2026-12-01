@@ -107,6 +107,7 @@ jobs:
       # and pkgsrc's packages and the wsldl downloads, all checked against
       # pinned hashes, with Go's module and build caches.
       - name: Restore downloads
+        id: dl
         uses: actions/cache/restore@v6
         with:
           path: work/dl
@@ -146,12 +147,14 @@ jobs:
         env:
           WORK: ${{ github.workspace }}/work
         run: sh build/qemu-source.sh
+      # A cache is saved once per key. Only main saves, since every branch and
+      # tag can restore main's caches.
       - name: Save downloads
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.dl.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: work/dl
-          key: dl-${{ hashFiles('build/common.sh', 'build/netbsd-*.sha512', 'build/*.lock', 'build/mount_9p/sources.sha256') }}
+          key: ${{ steps.dl.outputs.cache-primary-key }}
       - name: Save QEMU
         if: github.ref == 'refs/heads/main' && steps.qemu.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
