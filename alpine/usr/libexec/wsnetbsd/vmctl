@@ -19,6 +19,15 @@ memory_mib() {
 	if [ "$half" -gt "$MAX_MEMORY_MIB" ]; then echo "$MAX_MEMORY_MIB"; else echo "$half"; fi
 }
 
+# Half of WSL's CPUs. Unmapping a page in NetBSD waits for every CPU to
+# answer, and with all of WSL's CPUs some are busy running QEMU and Alpine.
+# Disk writes then run about 3 times slower, and parallel builds slower too.
+cpus() {
+	half=$(($(nproc) / 2))
+	[ "$half" -ge 1 ] || half=1
+	if [ "$half" -gt "$MAX_CPUS" ]; then echo "$MAX_CPUS"; else echo "$half"; fi
+}
+
 # Prints a TCP port from 22022 up that nothing listens on. All WSL
 # distributions share one network namespace, so another NetBSD distribution
 # may hold 22022.
@@ -160,7 +169,7 @@ boot_vm() {
 	n=0
 	until "$LIB/qemu-system-x86_64" -L "$LIB" \
 		-M microvm,x-option-roms=off,rtc=on,acpi=off,pic=off,accel=kvm \
-		-m "$(memory_mib)" -smp "$(nproc)" -cpu host,+invtsc \
+		-m "$(memory_mib)" -smp "$(cpus)" -cpu host,+invtsc \
 		-kernel "$LIB/kernel" -append "root=ld0a console=com" \
 		-fw_cfg name=etc/smbios/smbios-anchor,file="$RUN/smbios-anchor" \
 		-fw_cfg name=etc/smbios/smbios-tables,file="$RUN/smbios-tables" \

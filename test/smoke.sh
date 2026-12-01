@@ -61,6 +61,7 @@ umount /proc/cpuinfo
 restart_monitor
 
 check "runs commands in NetBSD" NetBSD "$($shell -c 'uname -s')"
+check "gets half of WSL's CPUs" "$(( $(nproc) > 1 ? $(nproc) / 2 : 1 ))" "$($shell -c 'sysctl -n hw.ncpu')"
 $shell -c 'exit 7'
 check "passes the exit code" 7 "$?"
 check "passes stdin" hello "$(echo hello | $shell -c cat)"
