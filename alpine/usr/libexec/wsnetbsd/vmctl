@@ -356,7 +356,8 @@ apply_default_user() {
 # link_windows_programs PATH: gives each .exe on the Windows PATH a script in
 # the directory the guest sees as /.wsl/bin, which runs the guest's winexec
 # with the script's name. They are hard links to one script: the guest's 9p
-# client cannot follow symlinks.
+# client cannot follow symlinks. A program named in capitals, such as
+# HOSTNAME.EXE, also gets its name in lower case, which Windows finds too.
 link_windows_programs() {
 	new=$HOSTDIR/bin.new
 	rm -rf "$new"
@@ -367,11 +368,14 @@ link_windows_programs() {
 	chmod 755 "$stub"
 	# The newline ends the last folder, which read would drop without one.
 	printf '%s\n' "$1" | tr : '\n' | while read -r dir; do
-		for exe in "$dir"/*.exe; do
+		for exe in "$dir"/*.[Ee][Xx][Ee]; do
 			[ -e "$exe" ] || continue
-			[ -e "$new/${exe##*/}" ] || ln "$stub" "$new/${exe##*/}" || true
+			printf '%s\n' "${exe##*/}"
 		done
-	done
+	done | awk '{ print; if (tolower($0) != $0) print tolower($0) }' |
+		while IFS= read -r name; do
+			[ -e "$new/$name" ] || ln "$stub" "$new/$name" || true
+		done
 	printf '%s\n' "$1" > "$HOSTDIR/winpath"
 	rm -rf "${HOSTDIR:?}/bin"
 	mv "$new" "$HOSTDIR/bin"

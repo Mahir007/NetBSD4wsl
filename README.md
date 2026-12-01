@@ -61,6 +61,9 @@ explorer.exe .
 cmd.exe /c ver
 ```
 
+A program named in capitals, such as `HOSTNAME.EXE`, also runs as
+`hostname.exe`.
+
 NetBSD cannot execute a `.exe` by its path, so use `winexec` for programs that
 are not on the PATH:
 

@@ -84,6 +84,16 @@ printf '#!/bin/sh\necho /var/lib/wsnetbsd/drives/z/smoke\n' > /usr/bin/wslpath
 chmod 755 /usr/bin/wslpath
 check "names Windows drives as the guest sees them" /mnt/z/smoke "$($shell -c 'wslpath -u "Z:\\smoke"')"
 rm /usr/bin/wslpath
+# A script stands in for a Windows program named in capitals. The monitor
+# links the programs on the Windows PATH of a session it sees. Docker's
+# tmpfs does not allow running programs until remounted.
+mount -o remount,exec /mnt/z
+mkdir /mnt/z/win
+printf '#!/bin/sh\necho upper\n' > /mnt/z/win/UPPER.EXE
+chmod 755 /mnt/z/win/UPPER.EXE
+PATH=$PATH:/mnt/z/win $shell -c 'sleep 1'
+check "runs a Windows program named in capitals" upper "$(eventually "$shell -c UPPER.EXE")"
+check "also by its name in lower case" yes "$($shell -c 'test -x /.wsl/bin/upper.exe && echo yes')"
 # Every process in the guest can read the share, so it holds no private keys.
 check "shares only public keys with the guest" "" \
 	"$(find /var/lib/wsnetbsd/host -type f ! -name '*.pub' -path '*/keys/*')"
