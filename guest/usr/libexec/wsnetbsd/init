@@ -3,8 +3,17 @@
 # prints sshd's host key for the Alpine layer. /.wsl holds the users' public
 # keys, the host name and links to Windows programs. /mnt holds the Windows
 # drives.
-/usr/sbin/mount_9p -cu /dev/vio9p0 /.wsl || exit 1
-/usr/sbin/mount_9p -cu /dev/vio9p1 /mnt || echo "wsnetbsd: could not mount /mnt"
+
+# mount_share DEVICE DIR: mounts a share with wsNetBSD's mount_9p, which shows
+# each file's owner, or with NetBSD's, which shows every file as root's, if
+# wsNetBSD's does not run.
+mount_share() {
+	/usr/libexec/wsnetbsd/mount_9p -cu "$1" "$2" && return
+	echo "wsnetbsd: mounting $2 with NetBSD's mount_9p"
+	/usr/sbin/mount_9p -cu "$1" "$2"
+}
+mount_share /dev/vio9p0 /.wsl || exit 1
+mount_share /dev/vio9p1 /mnt || echo "wsnetbsd: could not mount /mnt"
 [ -s /.wsl/hostname ] && hostname "$(cat /.wsl/hostname)"
 
 # The Alpine layer accepts the key from the first console line with the id it

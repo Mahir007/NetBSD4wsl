@@ -31,19 +31,22 @@ ln "$DL/sets/xserver.tar.xz" "$SHARE/xserver.tar.xz"
 [ -f "$WORK/live.img" ] || gunzip -kc "$DL/$LIVE" > "$WORK/live.img"
 
 cp "$ROOT/build/provision.sh" "$SHARE/"
-# guest/ with its modes. provision.sh installs it, and mkdist.sh puts the same
-# file in the Alpine layer, which installs it in the guest after an upgrade.
-# Its hash tells the guest's copy from another release's.
-G=$WORK/guest
-rm -rf "$G"
-cp -R "$ROOT/guest" "$G"
-find "$G" -type f -exec chmod 644 {} +
-chmod 555 "$G/etc/rc.d/wsnetbsd" "$G"/usr/libexec/wsnetbsd/* "$G"/usr/local/bin/*
-(cd "$G" && find . -type f | LC_ALL=C sort) |
-	tar -C "$G" -cf "$WORK/out/guest.tar" --format=ustar --no-recursion \
-		--owner=0 --group=0 --numeric-owner --mtime="@$GUEST_EPOCH" -T -
-cp "$WORK/out/guest.tar" "$SHARE/"
-sha256sum "$WORK/out/guest.tar" | cut -d' ' -f1 > "$SHARE/guest.id"
+
+# NetBSD's mount_9p shows every file as root's: it ignores the numeric owner
+# QEMU sends. provision.sh builds it with the patch that uses the owner,
+# against the sets it installs, and the build goes into guest.tar.
+log "fetching mount_9p's source"
+mkdir -p "$SHARE/mount_9p"
+while read -r hash file; do
+	fetch "$MOUNT_9P_URL/$file" "$DL/mount_9p/$hash" "$hash"
+	cp "$DL/mount_9p/$hash" "$SHARE/mount_9p/$file"
+done < "$ROOT/build/mount_9p/sources.sha256"
+patch -s -d "$SHARE/mount_9p" -p1 < "$ROOT/build/mount_9p/numeric-owner.patch"
+case $PROFILE in
+fast) cflags='-O0 -g' ;;
+release) cflags='-O3 -flto -ffunction-sections -fdata-sections -Wl,--gc-sections -s' ;;
+esac
+echo "-march=x86-64-$CPU_LEVEL $cflags" > "$SHARE/mount_9p/cflags"
 
 VM=$WORK/vm
 rm -rf "$VM"
@@ -91,9 +94,33 @@ waitfor 'login: *$' 120
 send root
 waitfor '^netbsd# *$' 30
 log "provisioning (see $VM/builder.log)"
-send 'mkdir -p /tmp/h && mount_9p -cu /dev/vio9p0 /tmp/h && sh /tmp/h/provision.sh; echo PROVISION-""DONE=$?'
-waitfor 'PROVISION-DONE=' 1200
-tr -d '\r' < "$VM/builder.log" | grep -q 'PROVISION-DONE=0' || die "provisioning failed; see $VM/builder.log"
+send 'mkdir -p /tmp/h && mount_9p -cu /dev/vio9p0 /tmp/h'
+# provision STAGE SECONDS: runs provision.sh STAGE in the builder VM. The
+# quotes keep the command line, which the console echoes, from matching.
+provision() {
+	send "sh /tmp/h/provision.sh $1; echo $1-\"\"done=\$?"
+	waitfor "$1-done=" "$2"
+	tr -d '\r' < "$VM/builder.log" | grep -q "$1-done=0" || die "provisioning failed; see $VM/builder.log"
+}
+provision sets 1200
+[ -f "$SHARE/out/mount_9p" ] || die "provision.sh built no mount_9p; see $VM/builder.log"
+
+# guest/ with its modes, and the mount_9p just built. provision.sh installs
+# it, and mkdist.sh puts the same file in the Alpine layer, which installs it
+# in the guest after an upgrade. Its hash tells the guest's copy from another
+# release's.
+G=$WORK/guest
+rm -rf "$G"
+cp -R "$ROOT/guest" "$G"
+cp "$SHARE/out/mount_9p" "$G/usr/libexec/wsnetbsd/"
+find "$G" -type f -exec chmod 644 {} +
+chmod 555 "$G/etc/rc.d/wsnetbsd" "$G"/usr/libexec/wsnetbsd/* "$G"/usr/local/bin/*
+(cd "$G" && find . -type f | LC_ALL=C sort) |
+	tar -C "$G" -cf "$WORK/out/guest.tar" --format=ustar --no-recursion \
+		--owner=0 --group=0 --numeric-owner --mtime="@$GUEST_EPOCH" -T -
+cp "$WORK/out/guest.tar" "$SHARE/"
+sha256sum "$WORK/out/guest.tar" | cut -d' ' -f1 > "$SHARE/guest.id"
+provision guest 600
 
 kill "$QEMU" 2>/dev/null || true
 wait "$QEMU" 2>/dev/null || true

@@ -39,9 +39,8 @@ programs, translate paths, forward ports and read the time. Ports 6000 and
 sockets exist. Nothing listens on a port in WSL's network namespace, which
 every distribution shares.
 
-NetBSD's 9p client shows every file as root's and ignores the permission
-bits, so every process in NetBSD can read everything QEMU shares with it.
-The shares hold nothing secret:
+NetBSD's 9p client ignores the permission bits, so every process in NetBSD
+can read everything QEMU shares with it. The shares hold nothing secret:
 
 - `/.wsl` is `/var/lib/wsnetbsd/host`, read-only.
 - `/mnt` is `/var/lib/wsnetbsd/drives`, where `vmctl` bind-mounts each Windows
@@ -144,10 +143,11 @@ wherever WSL stops the upgrade. It then removes the files that the old
 `upgrading`, and starts the new monitor. While `upgrading` exists, `vmctl`
 does not start NetBSD and says to run the upgrade again.
 
-`mkimage.sh` packs `guest/` into `guest.tar`, which `provision.sh` installs
-in the image and `mkdist.sh` puts in `/usr/lib/wsnetbsd`. Its files get the
-time of the last commit to change `guest/`, so its hash changes only with
-them. CI passes that time in as `GUEST_EPOCH`, since git in the build
+`mkimage.sh` packs `guest/` and the `mount_9p` it builds into `guest.tar`,
+which `provision.sh` installs in the image and `mkdist.sh` puts in
+`/usr/lib/wsnetbsd`. Its files get the time of the last commit to change
+`guest/` or `build/mount_9p`, so its hash changes only with them and with
+the profile. CI passes that time in as `GUEST_EPOCH`, since git in the build
 container refuses a checkout another user owns. The guest keeps the
 hash of the tar it last installed in `/var/db/wsnetbsd/guest`, and its file
 list in `/var/db/wsnetbsd/files`. When the hash differs from the Alpine
@@ -176,15 +176,16 @@ sh build/mkdist.sh       # the .zip and .wsl, about 1 minute
 
 Everything goes to `WORK`, `/var/tmp/wsnetbsd-build` by default. The archives
 are in `$WORK/out/dist`. `VERSION` sets the version, which defaults to
-`0.0.0-dev+COMMIT`. `PROFILE` picks how QEMU and `NetBSD.exe` are compiled:
+`0.0.0-dev+COMMIT`. `PROFILE` picks how QEMU, `NetBSD.exe` and `mount_9p`
+are compiled:
 
-| Profile | QEMU | `NetBSD.exe` |
-|---|---|---|
-| `fast`, the default | `-O0` with debug info, linked with mold | No optimisation, with debug info |
-| `release` | `-O3` with LTO and unused sections removed, stripped, packed with UPX | Stripped, packed with UPX |
+| Profile | QEMU | `NetBSD.exe` | `mount_9p` |
+|---|---|---|---|
+| `fast`, the default | `-O0` with debug info, linked with mold | No optimisation, with debug info | `-O0` with debug info |
+| `release` | `-O3` with LTO and unused sections removed, stripped, packed with UPX | Stripped, packed with UPX | `-O3` with LTO and unused sections removed, stripped |
 
-Both build for x86-64-v3 CPUs, which have AVX2. CI builds development, alpha
-and beta versions with `fast`, and release candidates and releases with
+All three build for x86-64-v3 CPUs, which have AVX2. CI builds development,
+alpha and beta versions with `fast`, and release candidates and releases with
 `release`.
 
 The archives list their files in a fixed order, with numeric owners and the
@@ -206,7 +207,8 @@ for the Start menu entry of a `.wsl` install.
 
 Downloads are checked against pinned hashes: NetBSD's in
 `build/netbsd-VERSION.sha512`, Alpine's packages in `build/apk-rootfs.lock`
-and `build/apk-build.lock`, the others in `build/common.sh`. For a new
+and `build/apk-build.lock`, `mount_9p`'s source in
+`build/mount_9p/sources.sha256`, the others in `build/common.sh`. For a new
 NetBSD release, copy the lines for the same files from the release's `SHA512`
 files into a new `build/netbsd-VERSION.sha512`. `NETBSD_MIRROR` and
 `ALPINE_MIRROR` pick different mirrors.
@@ -235,6 +237,23 @@ of the directory, so they show only part of it. `pagefile.sys` is such an
 entry, and so is a junction to a volume, such as the one Google Drive makes
 in a Windows profile. `build/qemu/9p-readdir-skip-unstatable.patch` leaves
 them out of the listing.
+
+### mount_9p
+
+NetBSD's 9p client takes a file's owner from the user name in QEMU's
+answer, which QEMU leaves empty, and so shows every file as root's. git
+then refuses every repository on a Windows drive. QEMU also sends the owner
+as a number, which `build/mount_9p/numeric-owner.patch` makes the client
+use. NetBSD's git mirror has the source, and `MOUNT_9P_URL` in
+`build/common.sh` names the commit, whose files are those of
+`NETBSD_VERSION`. `build/mount_9p/sources.sha256` pins them.
+
+`provision.sh` builds it with the compiler and libraries from the sets, so
+the builder VM runs in two stages: `sets` makes the file system, installs
+the sets and builds `mount_9p`, and `guest` installs `guest.tar`, which
+`mkimage.sh` makes in between, with `mount_9p` in
+`/usr/libexec/wsnetbsd`. The guest's `init` mounts the shares with it, or
+with NetBSD's if it doesn't run.
 
 ## Testing
 

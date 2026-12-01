@@ -68,6 +68,12 @@ check "keeps stderr apart" "" "$($shell -c 'echo oops >&2' 2>/dev/null)"
 check "starts in the same directory" /mnt "$(cd /mnt && $shell -c pwd)"
 touch /mnt/z/smoke /mnt/wslg/smoke
 check "shares the Windows drives" yes "$($shell -c 'test -f /mnt/z/smoke && echo yes')"
+# git refuses a repository whose files another user owns. WSL shows the
+# files on a Windows drive as the default user's.
+touch /mnt/z/owned
+chown 1000:1000 /mnt/z/owned
+check "shows who owns a file on a Windows drive" "0 1000" \
+	"$($shell -c 'stat -f %u /mnt/z/smoke /mnt/z/owned' | xargs)"
 check "shares nothing else under /mnt" z "$($shell -c 'ls -A /mnt' | xargs)"
 check "keeps the disk for root" 600 "$(stat -c %a /var/lib/wsnetbsd/root.qcow2)"
 check "keeps QEMU's log" yes "$([ -f /run/wsnetbsd/qemu.log ] && echo yes)"

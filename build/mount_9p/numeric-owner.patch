@@ -1,0 +1,25 @@
+--- a/nineproto.c
++++ b/nineproto.c
+@@ -174,11 +174,19 @@
+ 	/* muid, not used */
+ 	GETSTR(NULL, &v16);
+ 	if (p9p->protover == P9PROTO_VERSION_U) {
+-		uint32_t dummy;
++		uint32_t n_uid, n_gid, dummy;
+ 		GETSTR(NULL, &v16); /* extension[s], not used */
+-		GETFIELD(p9pbuf_get_4, &dummy, 4); /* n_uid[4], not used */
+-		GETFIELD(p9pbuf_get_4, &dummy, 4); /* n_gid[4], not used */
++		GETFIELD(p9pbuf_get_4, &n_uid, 4);
++		GETFIELD(p9pbuf_get_4, &n_gid, 4);
+ 		GETFIELD(p9pbuf_get_4, &dummy, 4); /* n_muid[4], not used */
++		/*
++		 * A 9P2000.u server can send the owner as a number instead of
++		 * a name, as QEMU does. ~0 means it sent no number.
++		 */
++		if (n_uid != (uint32_t)~0)
++			vap->va_uid = n_uid;
++		if (n_gid != (uint32_t)~0)
++			vap->va_gid = n_gid;
+ 	}
+ 
+ 	return 0;

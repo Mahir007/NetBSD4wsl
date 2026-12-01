@@ -11,8 +11,8 @@ STATE=/var/lib/wsnetbsd
 # NetBSD's disk. QEMU leaves a hole in it wherever the guest writes zeros.
 IMAGE=$STATE/root.qcow2
 # Shared read-only with the guest, which mounts it at /.wsl. Every process in
-# the guest can read all of it: NetBSD's 9p client shows every file as root's
-# and ignores the permission bits. Nothing secret goes in here.
+# the guest can read all of it: NetBSD's 9p client ignores the permission
+# bits. Nothing secret goes in here.
 HOSTDIR=$STATE/host
 # The key USER logs in to the guest with, KEYS/USER, which only USER and root
 # can read. The guest's sshd accepts its public half, HOSTDIR/keys/USER.pub.

@@ -11,6 +11,11 @@ NETBSD_SETS="base comp etc games man misc modules rescue text xbase xetc"
 
 IMAGE_SIZE=64G
 
+# The source of NetBSD's mount_9p, which mkimage.sh patches and builds: a
+# commit on the netbsd-11 branch in NetBSD's git mirror, whose files are
+# 11.1's. build/mount_9p/sources.sha256 pins each file.
+MOUNT_9P_URL=https://raw.githubusercontent.com/NetBSD/src/bd093258827718678b6429ea385e8918c673db29/usr.sbin/puffs/mount_9p
+
 QEMU_VERSION=11.1.4
 QEMU_SHA512=40102a009a539f9e7836d7aa9d26a2b31bd796531fd684fc9d8a88aee1cfe3f4ed50e43c4e9fa5968465e3762fbc3e7e946120b4471c32a5941fdd224368cc6b
 
@@ -55,9 +60,9 @@ ROOT=$(dirname "$(dirname "$(readlink -f "$0")")")
 # The time files in the archives get: SOURCE_DATE_EPOCH, or the commit's.
 EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || date +%s)}
 # The time guest.tar's files get: GUEST_EPOCH, or that of the last commit to
-# change guest/. The monitor updates NetBSD's files when the tar's hash
-# changes, so the hash changes only with them.
-GUEST_EPOCH=${GUEST_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct -- guest 2>/dev/null || true)}
+# change guest/ or the mount_9p in it. The monitor updates NetBSD's files
+# when the tar's hash changes, so the hash changes only with them.
+GUEST_EPOCH=${GUEST_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct -- guest build/mount_9p 2>/dev/null || true)}
 GUEST_EPOCH=${GUEST_EPOCH:-$EPOCH}
 WORK=${WORK:-/var/tmp/wsnetbsd-build}
 DL=$WORK/dl

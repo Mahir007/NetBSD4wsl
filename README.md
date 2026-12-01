@@ -49,7 +49,8 @@ apply it.
 
 Windows drives are at `/mnt/c` and so on, as in other distributions. NetBSD
 gets the drives that are mounted in the Alpine layer when it starts, so one
-mounted later appears the next time NetBSD starts.
+mounted later appears the next time NetBSD starts. Their files belong to
+the default user, so git works with repositories on them.
 
 ### Windows programs
 
