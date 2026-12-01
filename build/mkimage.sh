@@ -27,6 +27,14 @@ done
 fetch_netbsd amd64/binary/sets/xserver.tar.xz "$DL/sets/xserver.tar.xz"
 ln "$DL/sets/xserver.tar.xz" "$SHARE/xserver.tar.xz"
 
+log "fetching pkgin"
+mkdir -p "$SHARE/packages"
+while read -r hash path; do
+	(fetch "$PKGSRC_URL/$path" "$DL/pkgsrc/${path##*/}" "$hash") ||
+		die "if pkgsrc has replaced ${path##*/}, run build/lock-pkgsrc.sh"
+	ln "$DL/pkgsrc/${path##*/}" "$SHARE/packages/"
+done < "$ROOT/build/pkgsrc.lock"
+
 [ -f "$DL/netbsd-MICROVM" ] || gunzip -k "$DL/netbsd-MICROVM.gz"
 [ -f "$WORK/live.img" ] || gunzip -kc "$DL/$LIVE" > "$WORK/live.img"
 

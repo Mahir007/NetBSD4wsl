@@ -11,6 +11,12 @@ NETBSD_SETS="base comp etc games man misc modules rescue text xbase xetc"
 
 IMAGE_SIZE=64G
 
+# pkgsrc's binary packages for NETBSD_VERSION. The image gets pkgin and what
+# it needs from here, pinned in build/pkgsrc.lock by lock-pkgsrc.sh.
+PKGSRC_MIRROR=${PKGSRC_MIRROR:-https://cdn.netbsd.org/pub/pkgsrc}
+PKGSRC_URL=$PKGSRC_MIRROR/packages/NetBSD/x86_64/$NETBSD_VERSION
+PKGSRC_PACKAGES=pkgin
+
 # The source of NetBSD's mount_9p, which mkimage.sh patches and builds: a
 # commit on the netbsd-11 branch in NetBSD's git mirror, whose files are
 # 11.1's. build/mount_9p/sources.sha256 pins each file.

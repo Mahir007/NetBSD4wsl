@@ -45,6 +45,15 @@ apply it.
 
 ## Usage
 
+### Packages
+
+pkgin installs pkgsrc's binary packages for the NetBSD version `uname -r`
+shows. As root:
+
+```
+pkgin install git
+```
+
 ### Windows drives
 
 Windows drives are at `/mnt/c` and so on, as in other distributions. NetBSD
@@ -96,7 +105,7 @@ renderer, on all of WSL's CPUs. For programs from pkgsrc that draw their own
 text, install a font:
 
 ```
-PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All pkg_add dejavu-ttf
+pkgin install dejavu-ttf
 ```
 
 NetBSD halts a few seconds after the last terminal closes, and takes any
@@ -110,14 +119,14 @@ NetBSD's own Mesa has no OpenGL ES libraries. Mesa from pkgsrc adds them, and
 also renders with llvmpipe:
 
 ```
-PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All pkg_add MesaLib
+pkgin install MesaLib
 ```
 
 OpenCL runs on the CPU with PoCL, which brings LLVM and clang, about 220 MB.
 `opencl-headers` is for building OpenCL programs:
 
 ```
-PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All pkg_add pocl opencl-headers
+pkgin install pocl opencl-headers
 ```
 
 ### Your files from Windows
@@ -233,7 +242,7 @@ the NetBSD Guide describes in
 As root in NetBSD:
 
 ```
-PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All pkg_add sysupgrade
+pkgin install sysupgrade
 sysupgrade -o KERNEL= auto https://cdn.netbsd.org/pub/NetBSD/NetBSD-$(uname -r)/amd64
 ```
 

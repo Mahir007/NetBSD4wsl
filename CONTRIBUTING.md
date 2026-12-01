@@ -207,11 +207,12 @@ for the Start menu entry of a `.wsl` install.
 
 Downloads are checked against pinned hashes: NetBSD's in
 `build/netbsd-VERSION.sha512`, Alpine's packages in `build/apk-rootfs.lock`
-and `build/apk-build.lock`, `mount_9p`'s source in
-`build/mount_9p/sources.sha256`, the others in `build/common.sh`. For a new
-NetBSD release, copy the lines for the same files from the release's `SHA512`
-files into a new `build/netbsd-VERSION.sha512`. `NETBSD_MIRROR` and
-`ALPINE_MIRROR` pick different mirrors.
+and `build/apk-build.lock`, pkgin and the packages it needs in
+`build/pkgsrc.lock`, `mount_9p`'s source in `build/mount_9p/sources.sha256`,
+the others in `build/common.sh`. For a new NetBSD release, copy the lines for
+the same files from the release's `SHA512` files into a new
+`build/netbsd-VERSION.sha512`, and run `lock-pkgsrc.sh`. `NETBSD_MIRROR`,
+`PKGSRC_MIRROR` and `ALPINE_MIRROR` pick different mirrors.
 
 `build/lock-apk.sh`, run on Alpine, resolves `ALPINE_PACKAGES` and
 `BUILD_PACKAGES` from `build/common.sh` again, with Alpine's latest updates,
@@ -219,14 +220,19 @@ and rewrites both lock files. Alpine's mirrors delete packages that have been
 replaced, sooner or later. Once a pinned one is gone from the mirror and from
 `$WORK/dl`, the build stops and says to run `lock-apk.sh`.
 
-`packages.yml` runs `lock-apk.sh` on the first of each month. When the
-locks change, it commits them to the `apk-locks` branch, runs CI on that
+`build/lock-pkgsrc.sh` does the same for `PKGSRC_PACKAGES`, from the
+`pkg_summary` of pkgsrc's binary packages for `NETBSD_VERSION`, and rewrites
+`build/pkgsrc.lock`. pkgsrc replaces the packages in that repository as it
+rebuilds them.
+
+`packages.yml` runs both on the first of each month. When the locks
+change, it commits them to the `package-locks` branch, runs CI on that
 commit, and pushes it to `main` if CI passes. Its summary lists the new
-package builds. If CI fails, the commit stays on `apk-locks` and `main` is
-left as it was. New installs get the new builds from the next release.
-Existing installs can take them sooner with `apk upgrade`, as the README
-says. GitHub turns the schedule off in a public repository that has had no
-activity for 60 days.
+package builds. If CI fails, the commit stays on `package-locks` and `main`
+is left as it was. New installs get the new builds from the next release.
+Existing installs can take Alpine's sooner with `apk upgrade`, as the README
+says, and pkgsrc's with `pkgin upgrade`. GitHub turns the schedule off in a
+public repository that has had no activity for 60 days.
 
 ### QEMU
 
@@ -250,8 +256,8 @@ use. NetBSD's git mirror has the source, and `MOUNT_9P_URL` in
 
 `provision.sh` builds it with the compiler and libraries from the sets, so
 the builder VM runs in two stages: `sets` makes the file system, installs
-the sets and builds `mount_9p`, and `guest` installs `guest.tar`, which
-`mkimage.sh` makes in between, with `mount_9p` in
+the sets and pkgin and builds `mount_9p`, and `guest` installs `guest.tar`,
+which `mkimage.sh` makes in between, with `mount_9p` in
 `/usr/libexec/wsnetbsd`. The guest's `init` mounts the shares with it, or
 with NetBSD's if it doesn't run.
 

@@ -156,6 +156,11 @@ check "describes the machine as WSL" "Windows Subsystem for Linux - NetBSD" \
 	"$($shell -c 'sysctl -n machdep.dmi.system-product')"
 # shellcheck disable=SC2016 # expanded in the guest
 check "has CA certificates" yes "$($shell -c 'test -n "$(ls /etc/openssl/certs)" && echo yes')"
+check "has pkgin" pkgin "$($shell -c 'pkgin -v' | cut -d ' ' -f 1)"
+# shellcheck disable=SC2016 # pkgin expands these
+check "takes packages for the running NetBSD version" \
+	'https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$arch/$osrelease/All' \
+	"$($shell -c 'grep -v "^#" /usr/pkg/etc/pkgin/repositories.conf')"
 
 # etcupdate, which sysupgrade runs with -a, installs a new version of a stock
 # file without asking when the file's md5 line matches the one kept in

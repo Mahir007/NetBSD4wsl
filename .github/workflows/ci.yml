@@ -89,14 +89,14 @@ jobs:
             sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # NetBSD sets, the live image, QEMU's and mount_9p's source, the Alpine
-      # packages and the wsldl downloads, all checked against pinned hashes,
-      # with Go's module and build caches.
+      # NetBSD sets, the live image, QEMU's and mount_9p's source, Alpine's
+      # and pkgsrc's packages and the wsldl downloads, all checked against
+      # pinned hashes, with Go's module and build caches.
       - name: Restore downloads
         uses: actions/cache/restore@v6
         with:
           path: work/dl
-          key: dl-${{ hashFiles('build/common.sh', 'build/netbsd-*.sha512', 'build/apk-*.lock', 'build/mount_9p/sources.sha256') }}
+          key: dl-${{ hashFiles('build/common.sh', 'build/netbsd-*.sha512', 'build/*.lock', 'build/mount_9p/sources.sha256') }}
           restore-keys: dl-
       - name: Restore QEMU
         id: qemu
@@ -129,7 +129,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: work/dl
-          key: dl-${{ hashFiles('build/common.sh', 'build/netbsd-*.sha512', 'build/apk-*.lock', 'build/mount_9p/sources.sha256') }}
+          key: dl-${{ hashFiles('build/common.sh', 'build/netbsd-*.sha512', 'build/*.lock', 'build/mount_9p/sources.sha256') }}
       - name: Save QEMU
         if: github.ref == 'refs/heads/main' && steps.qemu.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
