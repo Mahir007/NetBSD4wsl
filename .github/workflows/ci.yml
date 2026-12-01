@@ -31,6 +31,12 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # The minirootfs of ALPINE_VERSION in build/common.sh, which
+  # build/lock-apk.sh resolves the build's packages on. packages.yml runs
+  # lock-apk.sh in the same image.
+  BUILD_IMAGE: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -154,13 +160,10 @@ jobs:
           QEMU_CACHED: ${{ steps.qemu.outputs.cache-hit }}
           IMAGE_CACHED: ${{ steps.image.outputs.cache-hit }}
         run: |
-          # The image is the minirootfs of ALPINE_VERSION in build/common.sh,
-          # which build/lock-apk.sh resolves the build's packages on.
-          # packages.yml runs lock-apk.sh in the same image.
           docker run --rm --device /dev/kvm -v "$PWD:/src" -w /src \
             -e WORK=/src/work -e VERSION -e PROFILE -e SOURCE_DATE_EPOCH -e GUEST_EPOCH -e PROJECT_URL \
             -e QEMU_CACHED -e IMAGE_CACHED \
-            alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf sh -euc '
+            "$BUILD_IMAGE" sh -euc '
               [ "$QEMU_CACHED" = true ] || sh build/mkqemu.sh
               [ "$IMAGE_CACHED" = true ] || sh build/mkimage.sh
               sh build/mklauncher.sh
@@ -240,6 +243,54 @@ jobs:
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
+
+  # Tags restore only main's caches, and main builds with the fast profile.
+  # This keeps QEMU's release build cached for release candidates and
+  # releases. It runs beside the build, so CI takes no longer.
+  qemu-release:
+    if: github.ref == 'refs/heads/main' && inputs.version == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Cache keys
+        id: keys
+        run: sh build/cache-keys.sh release >> "$GITHUB_OUTPUT"
+      # The lookup also keeps GitHub from removing the cache between releases.
+      - name: Look up QEMU
+        id: qemu
+        uses: actions/cache/restore@v6
+        with:
+          path: work/out/qemu
+          key: ${{ steps.keys.outputs.qemu }}
+          lookup-only: true
+      - name: Restore downloads
+        if: steps.qemu.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: work/dl
+          key: ${{ steps.keys.outputs.downloads }}
+          restore-keys: downloads-
+      - name: Restore QEMU's source
+        if: steps.qemu.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: work/dl-qemu
+          key: ${{ steps.keys.outputs.qemu_src }}
+      - name: Build QEMU
+        if: steps.qemu.outputs.cache-hit != 'true'
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src -e WORK=/src/work -e PROFILE=release \
+            "$BUILD_IMAGE" sh build/mkqemu.sh
+          sudo chown -R "$(id -u):$(id -g)" work
+      - name: Save QEMU
+        if: steps.qemu.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: work/out/qemu
+          key: ${{ steps.keys.outputs.qemu }}
 
   # GitHub's Windows runners cannot run WSL 2, so this boots the rootfs as a
   # container on Linux and exercises everything that does not need Windows.

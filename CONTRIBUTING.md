@@ -308,7 +308,9 @@ The build reuses what it can from GitHub's cache: the downloads, QEMU's
 source, NetBSD's files, QEMU and the NetBSD disk. Each is cached under a key
 from `build/cache-keys.sh`, a hash of the files and settings it is made from.
 A push that changes none of the disk's skips the builder VM. Only `main` saves
-to the cache, and branches and tags restore from it.
+to the cache, and branches and tags restore from it. `main` builds with
+`fast`, so a job there also keeps a `release` build of QEMU cached for
+release candidates and releases.
 
 A push builds with the `fast` profile. To try the `release` profile before
 tagging, run CI by hand with a release candidate's version:
