@@ -39,7 +39,7 @@ ALPINE_PACKAGES="$QEMU_LIBS netcat-openbsd openssh-client-default openssh-keygen
 # tar and the other archive tools, and git for the version. lock-apk.sh pins
 # both lists, with their dependencies, in build/apk-*.lock.
 BUILD_PACKAGES="build-base meson ninja python3 pkgconf bash perl flex bison linux-headers
-glib-dev libslirp-dev attr-dev dtc-dev zlib-dev mold go upx tar gzip zip qemu-img git $QEMU_LIBS"
+glib-dev libslirp-dev attr-dev dtc-dev zlib-dev mold go upx tar gzip pigz zip qemu-img git $QEMU_LIBS"
 
 # The launcher's source. Go checks its modules against go.sum.
 WSLDL_VERSION=26032000

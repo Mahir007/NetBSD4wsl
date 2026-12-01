@@ -70,9 +70,16 @@ rm -rf "$DIST"
 mkdir -p "$DIST/zip"
 log "writing rootfs.tar.gz"
 (cd "$R" && ls -A) | LC_ALL=C sort > "$WORK/rootfs.list"
+# pigz compresses on every CPU, and writes the same bytes for any number of
+# them. Level 9 makes the archive about 1% smaller than 6, and takes four
+# times as long.
+case $PROFILE in
+fast) level=6 ;;
+release) level=9 ;;
+esac
 tar -C "$R" --create --numeric-owner --sort=name --mtime="@$EPOCH" \
 	--pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
-	--files-from="$WORK/rootfs.list" | gzip -n -6 > "$DIST/zip/rootfs.tar.gz"
+	--files-from="$WORK/rootfs.list" | pigz -n "-$level" > "$DIST/zip/rootfs.tar.gz"
 
 # No preset.json: its wslversion makes wsldl run `wsl --set-version`, which
 # fails on a distribution that is already WSL 2, the default.

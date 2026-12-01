@@ -178,18 +178,18 @@ scripts install the packages pinned in `build/apk-build.lock`.
 sh build/mkqemu.sh       # QEMU with only the microvm devices used, the slowest step
 sh build/mkimage.sh      # the NetBSD disk, about 1 minute
 sh build/mklauncher.sh   # NetBSD.exe, about 20 seconds
-sh build/mkdist.sh       # the .zip and .wsl, about 1 minute
+sh build/mkdist.sh       # the .zip and .wsl, about 30 seconds
 ```
 
 Everything goes to `WORK`, `/var/tmp/wsnetbsd-build` by default. The archives
 are in `$WORK/out/dist`. `VERSION` sets the version, which defaults to
 `0.0.0-dev+COMMIT`. `PROFILE` picks how QEMU, `NetBSD.exe` and `mount_9p`
-are compiled:
+are compiled, and how hard `rootfs.tar.gz` is compressed:
 
-| Profile | QEMU | `NetBSD.exe` | `mount_9p` |
-|---|---|---|---|
-| `fast`, the default | `-O0` with debug info, linked with mold | No optimisation, with debug info | `-O0` with debug info |
-| `release` | `-O3` with LTO and unused sections removed, stripped, packed with UPX | Stripped, packed with UPX | `-O3` with LTO and unused sections removed, stripped |
+| Profile | QEMU | `NetBSD.exe` | `mount_9p` | `rootfs.tar.gz` |
+|---|---|---|---|---|
+| `fast`, the default | `-O0` with debug info, linked with mold | No optimisation, with debug info | `-O0` with debug info | `pigz -6` |
+| `release` | `-O3` with LTO and unused sections removed, stripped, packed with UPX | Stripped, packed with UPX | `-O3` with LTO and unused sections removed, stripped | `pigz -9` |
 
 All three build for x86-64-v3 CPUs, which have AVX2. CI builds development,
 alpha and beta versions with `fast`, and release candidates and releases with
