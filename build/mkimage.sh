@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds the NetBSD root disk. Linux cannot write FFS, so the official live
-# image runs as a builder VM and provisions a blank disk.
+# Builds the NetBSD root disk, root.qcow2, and the kernel and guest.tar that go
+# with it, in $WORK/out. Linux cannot write FFS, so the official live image
+# runs as a builder VM and provisions a blank disk.
 set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
@@ -59,8 +60,7 @@ echo "-march=x86-64-$CPU_LEVEL $cflags" > "$SHARE/mount_9p/cflags"
 VM=$WORK/vm
 rm -rf "$VM"
 mkdir -p "$VM" "$WORK/out"
-IMG=$WORK/out/root.img
-rm -f "$IMG"
+IMG=$VM/root.img
 truncate -s "$IMAGE_SIZE" "$IMG"
 
 mkfifo "$VM/ser.in" "$VM/ser.out"
@@ -140,4 +140,8 @@ provision guest 600
 kill "$QEMU" 2>/dev/null || true
 wait "$QEMU" 2>/dev/null || true
 cp "$DL/netbsd-MICROVM" "$WORK/out/kernel"
-log "built $IMG ($(du -m "$IMG" | cut -f1) MiB allocated, $IMAGE_SIZE apparent)"
+# A qcow2 file holds only the blocks in use, so the 64 GB disk ships as about
+# 1 GB, and QEMU boots it as it is.
+log "converting the disk to qcow2"
+qemu-img convert -O qcow2 "$IMG" "$WORK/out/root.qcow2"
+log "built $WORK/out/root.qcow2 ($(du -m "$WORK/out/root.qcow2" | cut -f1) MiB, $IMAGE_SIZE for NetBSD)"

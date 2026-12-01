@@ -205,8 +205,8 @@ blank 64 GB sparse disk and extracts the sets into it. Before it changes any
 file, it records the MD5 of each file from the etc and xetc sets in
 `/var/etcupdate`, in the format `etcupdate -a` reads. NetBSD's installer
 records none, and without them etcupdate asks about every file that a new
-version changes. `mkdist.sh` converts the disk to qcow2, which holds only the
-blocks in use and boots without unpacking.
+version changes. `mkimage.sh` then converts the disk to qcow2, which holds
+only the blocks in use and boots without unpacking.
 
 `mklauncher.sh` compiles wsldl from source, since the released `wsldl.exe` has
 no icon. `alpine/usr/lib/wsnetbsd/netbsd.ico` is the icon for the launcher and

@@ -12,7 +12,7 @@ set -eu
 . "$(dirname "$(readlink -f "$0")")/common.sh"
 
 OUT=$WORK/out
-for f in kernel root.img guest.tar qemu/qemu-system-x86_64 qemu/qboot.rom "$DISTRO_NAME.exe"; do
+for f in kernel root.qcow2 guest.tar qemu/qemu-system-x86_64 qemu/qboot.rom "$DISTRO_NAME.exe"; do
 	[ -f "$OUT/$f" ] || die "$OUT/$f is missing; run mkqemu.sh, mkimage.sh and mklauncher.sh first"
 done
 apk_install "$ROOT/build/apk-build.lock"
@@ -50,12 +50,8 @@ install -m 644 "$OUT/qemu/qboot.rom" "$OUT/kernel" "$OUT/guest.tar" "$R/usr/lib/
 for d in host host/keys keys guest-keys drives; do
 	install -d -m 755 "$R/var/lib/wsnetbsd/$d"
 done
-# A qcow2 file holds only the blocks in use, so the 64 GB disk ships as about
-# 1 GB that gzip compresses below, and QEMU boots it as it is.
-log "converting the NetBSD disk"
-qemu-img convert -O qcow2 "$OUT/root.img" "$R/var/lib/wsnetbsd/root.qcow2"
 # The guest keeps its users' keys on it.
-chmod 600 "$R/var/lib/wsnetbsd/root.qcow2"
+install -m 600 "$OUT/root.qcow2" "$R/var/lib/wsnetbsd/"
 # Each symlink and its target, which an upgrade makes itself.
 (cd "$R" && find . -type l | sed 's|^\./||' | LC_ALL=C sort |
 	while IFS= read -r l; do printf '%s\t%s\n' "$l" "$(readlink "$l")"; done) > "$WORK/links"
