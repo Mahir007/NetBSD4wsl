@@ -39,6 +39,7 @@ else
 fi
 
 make_key "$name"
+seal_home "$name" || echo "adduser: could not make /home/$name read-only" >&2
 
 # WSL can kill the VM at any moment. A user database whose new blocks were
 # never written breaks every login, so it goes to disk now.

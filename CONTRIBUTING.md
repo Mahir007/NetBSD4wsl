@@ -88,7 +88,10 @@ resets the clock when it drifts from Alpine's.
 
 The monitor mounts a user's NetBSD home over their Alpine home with sshfs
 while they have a session. Windows sees Alpine's files through WSL's 9p
-server, and so sees the NetBSD home.
+server, as the default user, and so sees the NetBSD home. Without a
+session it sees the Alpine home, which `adduser` and the monitor make a
+read-only folder of root's with a note in it. A file saved there would
+otherwise be hidden under the NetBSD home at the next session.
 
 `wsl --manage --set-default-user` stops the distribution at once, so the
 first-run script leaves the user in `/var/lib/wsnetbsd/default-user` and the
@@ -243,14 +246,16 @@ runs again:
 
 ```
 docker import "$WORK/out/dist/NetBSD-VERSION.wsl" wsnetbsd
-docker run --rm --device /dev/kvm --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+docker run --rm --device /dev/kvm --device /dev/fuse \
+  --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
   --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" -v "$WORK/out/dist:/dist:ro" \
   wsnetbsd /bin/sh /test/smoke.sh
 ```
 
-`vmctl` needs to mount to share the drives, and the test mounts a copy of
-`/proc/cpuinfo` without AVX2 over the real one. `/mnt/z` stands in for a
-Windows drive, and `/mnt/wslg` for the mounts NetBSD must not see.
+`vmctl` needs to mount to share the drives, sshfs needs `/dev/fuse` to
+mount NetBSD homes, and the test mounts a copy of `/proc/cpuinfo` without
+AVX2 over the real one. `/mnt/z` stands in for a Windows drive, and
+`/mnt/wslg` for the mounts NetBSD must not see.
 
 Windows programs, Explorer access and the default user need a real WSL
 install. The `console` script needs a terminal, so the smoke test only checks

@@ -323,9 +323,11 @@ mount_homes() {
 	done
 }
 
+# The monitor runs as root, so umount works, also in CI's container, where
+# fusermount3 is refused.
 unmount_homes() {
 	awk '$3 == "fuse.sshfs" { print $2 }' /proc/mounts | while read -r m; do
-		fusermount3 -uz "$m" || true
+		umount -l "$m" || fusermount3 -uz "$m" || true
 	done
 }
 
@@ -403,6 +405,10 @@ cmd_monitor() {
 	echo $$ > "$RUN/monitor.pid"
 	GUEST_ID=$(sha256sum "$LIB/guest.tar" | cut -d' ' -f1)
 	guest_tried=
+	# Also for users added before adduser did this.
+	for u in $(key_users); do
+		[ "$u" = root ] || seal_home "$u" || echo "wsnetbsd: could not make /home/$u read-only" >&2
+	done
 	mkdir -p "$SESSIONS"
 	chmod 1777 "$SESSIONS"
 	# Login shells fail at once while $FAILED exists: the monitor has exited,

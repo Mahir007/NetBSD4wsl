@@ -143,6 +143,23 @@ sync_guest_keys() {
 	done
 }
 
+# seal_home USER: makes USER's Alpine home a read-only folder of root's with
+# a note in it, unless their NetBSD home is mounted over it. Windows shows
+# it at \\wsl.localhost\DISTRO\home\USER while USER has no NetBSD session,
+# and a file saved there then would be hidden under the NetBSD home later.
+seal_home() {
+	_h=/home/$1
+	! grep -q " $_h fuse.sshfs " /proc/mounts || return 0
+	mkdir -p "$_h" || return
+	_note="$_h/NetBSD is not running.txt"
+	cat > "$_note" <<'EOF' || return
+This folder belongs to wsNetBSD's Alpine layer, and nothing can be saved in
+it. Your NetBSD home folder appears here while you have a NetBSD window
+open. Open one, then refresh this folder.
+EOF
+	chown root:root "$_h" "$_note" && chmod 444 "$_note" && chmod 555 "$_h"
+}
+
 # key_users: prints each user with a key for logging in to the guest.
 key_users() {
 	for _k in "$KEYS"/*; do

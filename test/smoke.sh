@@ -3,13 +3,15 @@
 # except the ones that need Windows. Runs inside the rootfs, imported as a
 # container with KVM, with the release's .wsl at /dist for the upgrade:
 #   docker import dist/NetBSD-VERSION.wsl wsnetbsd
-#   docker run --rm --device /dev/kvm --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+#   docker run --rm --device /dev/kvm --device /dev/fuse \
+#     --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
 #     --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" -v "$PWD/dist:/dist:ro" \
 #     wsnetbsd /bin/sh /test/smoke.sh
 # vmctl needs CAP_SYS_ADMIN, and no AppArmor profile, to mount the Windows
 # drives where QEMU shares them, and so does this test to stand in for an
-# older CPU. /mnt/z stands in for a drive, /mnt/wslg for the WSLg mounts that
-# the guest must not see.
+# older CPU. sshfs needs /dev/fuse to mount NetBSD homes in Alpine. /mnt/z
+# stands in for a drive, /mnt/wslg for the WSLg mounts that the guest must
+# not see.
 set -u
 shell=/usr/libexec/wsnetbsd/shell
 failed=0
@@ -76,6 +78,9 @@ check "has a login prompt on the console" yes \
 
 /usr/libexec/wsnetbsd/adduser alice >/dev/null
 check "maps users with the same uid" "alice 1000" "$(su alice -c 'id -un; id -u' | xargs)"
+su alice -c 'sleep 1'
+check "mounts a user's NetBSD home in Alpine during a session" alice \
+	"$(eventually "grep -q ' /home/alice fuse.sshfs ' /proc/mounts && stat -c %U /home/alice")"
 check "calls into Alpine" yes \
 	"$(su alice -c '/usr/libexec/wsnetbsd/hostcall time' | grep -qx '[0-9]*' && echo yes)"
 # WSL makes uid 1000 the default user when first-run setup exits with 0, so
@@ -215,6 +220,9 @@ while [ "$n" -lt 60 ] && /usr/libexec/wsnetbsd/vmctl status >/dev/null; do
 done
 check "halts when idle" yes \
 	"$(grep -q 'operating system has halted' /run/wsnetbsd/console.log && echo yes)"
+# What Windows shows at \\wsl.localhost\NetBSD\home\alice now.
+check "leaves a read-only note in the Alpine home" "root 555 yes" \
+	"$(stat -c '%U %a' /home/alice) $([ -f '/home/alice/NetBSD is not running.txt' ] && echo yes)"
 check "boots again for a new session" NetBSD "$($shell -c 'uname -s')"
 check "finds the disk clean after the halt" yes \
 	"$(grep -q 'file system is clean' /run/wsnetbsd/console.log && echo yes)"

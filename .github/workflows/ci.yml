@@ -183,7 +183,8 @@ jobs:
       - name: Smoke test
         run: |
           docker import dist/*.wsl wsnetbsd
-          docker run --rm --device /dev/kvm --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+          docker run --rm --device /dev/kvm --device /dev/fuse \
+            --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
             --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" -v "$PWD/dist:/dist:ro" \
             wsnetbsd /bin/sh /test/smoke.sh
 

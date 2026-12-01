@@ -122,7 +122,8 @@ PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All pkg_a
 ### Your files from Windows
 
 While you have a NetBSD window open, your NetBSD home directory is at
-`\\wsl.localhost\NetBSD\home\USER`. root's home is not shared.
+`\\wsl.localhost\NetBSD\home\USER`. At other times that folder holds only a
+note, and nothing can be saved in it. root's home is not shared.
 
 ### Environment
 
