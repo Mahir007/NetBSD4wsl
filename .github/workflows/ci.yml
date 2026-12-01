@@ -183,6 +183,8 @@ jobs:
             work/out/dist/*.wsl
             work/out/dist/*.sha256
             work/out/dist/*.tar.xz
+          # The archives are compressed already.
+          compression-level: 0
           retention-days: 1
           if-no-files-found: error
 
