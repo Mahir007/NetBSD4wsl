@@ -218,9 +218,10 @@ replaced, sooner or later. Once a pinned one is gone from the mirror and from
 locks change, it commits them to the `apk-locks` branch, runs CI on that
 commit, and pushes it to `main` if CI passes. Its summary lists the new
 package builds. If CI fails, the commit stays on `apk-locks` and `main` is
-left as it was. Installs get Alpine's fixes only from a release, so make one
-after the locks change. GitHub turns the schedule off in a public repository
-that has had no activity for 60 days.
+left as it was. New installs get the new builds from the next release.
+Existing installs can take them sooner with `apk upgrade`, as the README
+says. GitHub turns the schedule off in a public repository that has had no
+activity for 60 days.
 
 ### QEMU
 

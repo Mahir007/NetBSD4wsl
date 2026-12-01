@@ -205,6 +205,17 @@ end line. In `sshd_config`, set it before the begin line, since sshd takes
 the first value it reads. Lines you add to `fstab` and `resolv.conf` are
 kept, but wsNetBSD's stay in effect alongside them.
 
+### Updating Alpine
+
+The Alpine layer takes Alpine's updates, security fixes among them, without
+waiting for a release:
+
+```
+wsl -d NetBSD -u root -e apk -U upgrade
+```
+
+QEMU, NetBSD's kernel and wsNetBSD's own files come only with a release.
+
 ### Updating NetBSD
 
 NetBSD's kernel is in the Alpine layer, so an upgrade brings the release's
