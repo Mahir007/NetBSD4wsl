@@ -2,19 +2,31 @@ name: Package updates
 
 # Alpine ships its fixes, security fixes among them, as new builds of its
 # packages. The release only takes them when build/apk-*.lock changes, so
-# this fails whenever lock-apk.sh would change the locks.
+# this resolves the packages again each month. New locks are committed to
+# the apk-locks branch, built and tested by CI there, and then pushed to the
+# branch this runs on. A push made with GITHUB_TOKEN doesn't start ci.yml,
+# so this calls it.
 on:
   schedule:
-    - cron: '23 5 * * 1'
+    - cron: '23 5 1 * *'
   workflow_dispatch:
+
+# One run at a time, since every run uses the apk-locks branch.
+concurrency:
+  group: packages
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  check:
+  lock:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
       - name: Resolve the packages again
@@ -23,15 +35,24 @@ jobs:
           docker run --rm -v "$PWD:/src" -w /src -e WORK=/tmp/work \
             alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf \
             sh build/lock-apk.sh
-      - name: Compare with the locks
-        id: compare
+      - name: Commit the locks
+        id: commit
         run: |
           if git diff --quiet -- build/apk-*.lock; then
             echo "The pinned packages are Alpine's latest builds." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          # The packages with new builds, by name.
+          names=$(git diff --no-color -U0 -- build/apk-*.lock |
+            sed -nE 's|^\+[0-9a-f]{64}  .*/([^/]+)-[^-]+-r[0-9]+\.apk$|\1|p' | LC_ALL=C sort -u)
+          count=$(echo "$names" | wc -l)
+          if [ "$count" -le 3 ]; then
+            subject="build: take Alpine's new builds of $(echo "$names" | paste -sd, - | sed 's/,/, /g')"
+          else
+            subject="build: take Alpine's new builds of $count packages"
+          fi
           {
-            echo "Alpine has new builds of pinned packages. Commit the locks attached to this run, or run build/lock-apk.sh."
+            echo "Alpine has new builds of pinned packages."
             for f in build/apk-*.lock; do
               git diff --quiet -- "$f" && continue
               echo
@@ -42,12 +63,36 @@ jobs:
               echo '```'
             done
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::error::Alpine has new builds of pinned packages; the run's summary lists them."
-          exit 1
-      - uses: actions/upload-artifact@v7
-        if: failure() && steps.compare.outcome == 'failure'
-        with:
-          name: apk-locks
-          path: build/apk-*.lock
-          retention-days: 7
-          if-no-files-found: error
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m "$subject" -- build/apk-*.lock
+          git push -q --force origin HEAD:refs/heads/apk-locks
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: lock
+    if: needs.lock.outputs.sha != ''
+    uses: ./.github/workflows/ci.yml
+    with:
+      version: ''
+      ref: ${{ needs.lock.outputs.sha }}
+
+  push:
+    needs: [lock, ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      # Without --force, so the push fails if the branch has moved since the
+      # run started. Running this again commits the locks on top of it.
+      - name: Push the locks
+        env:
+          SHA: ${{ needs.lock.outputs.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git fetch -q origin apk-locks
+          git push origin "$SHA:refs/heads/$BRANCH"
+          git push -q origin --delete apk-locks
+          echo "Pushed \`${SHA::7}\` to $BRANCH." >> "$GITHUB_STEP_SUMMARY"

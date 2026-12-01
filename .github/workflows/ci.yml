@@ -10,9 +10,14 @@ on:
       version:
         required: true
         type: string
+      # packages.yml passes the commit with the new locks.
+      ref:
+        required: false
+        type: string
+        default: ''
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ inputs.ref || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'workflow_call' && !startsWith(github.ref, 'refs/tags/') }}
 
 permissions:
@@ -24,6 +29,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - name: shellcheck
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo koalaman/shellcheck:v0.11.0 \
@@ -39,6 +46,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - name: Release notes
         run: sh test/release-notes.sh
 
@@ -51,13 +60,14 @@ jobs:
       # The whole history, to find the last commit to change guest/.
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
       - name: Version
         id: version
         env:
           INPUT: ${{ inputs.version }}
-          SHA: ${{ github.sha }}
         run: |
+          SHA=$(git rev-parse HEAD)
           # Development, alpha and beta builds use the fast profile, release
           # candidates and releases the release profile.
           case $INPUT in
@@ -157,6 +167,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |

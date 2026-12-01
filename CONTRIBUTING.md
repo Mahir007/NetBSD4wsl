@@ -214,10 +214,12 @@ and rewrites both lock files. Alpine's mirrors delete packages that have been
 replaced, sooner or later. Once a pinned one is gone from the mirror and from
 `$WORK/dl`, the build stops and says to run `lock-apk.sh`.
 
-`packages.yml` runs `lock-apk.sh` every Monday and fails when the locks
-change. Its summary lists the new package builds, and the run has the new
-locks attached. Installs get Alpine's fixes only from a release, so commit
-the locks and make one. GitHub turns the schedule off in a public repository
+`packages.yml` runs `lock-apk.sh` on the first of each month. When the
+locks change, it commits them to the `apk-locks` branch, runs CI on that
+commit, and pushes it to `main` if CI passes. Its summary lists the new
+package builds. If CI fails, the commit stays on `apk-locks` and `main` is
+left as it was. Installs get Alpine's fixes only from a release, so make one
+after the locks change. GitHub turns the schedule off in a public repository
 that has had no activity for 60 days.
 
 ### QEMU
