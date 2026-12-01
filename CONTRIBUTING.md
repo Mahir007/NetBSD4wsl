@@ -165,6 +165,13 @@ configuration files between marks, and replaces them on each run. A change
 to NetBSD that is not a file in `guest/` belongs in `setup`, or existing
 installs never get it.
 
+pkgin is the exception. An existing install has to download it, which
+`setup` can't do in the image build and shouldn't while logins wait for an
+update. `add-pkgin` installs it in the image from the pinned packages. For
+installs made before the image had pkgin, the guest's `watch` runs it in
+the background at each boot, until the download works. Its mark,
+`/var/db/wsnetbsd/pkgin`, keeps a pkgin the user removed from coming back.
+
 ## Building
 
 The build runs on Alpine Linux x86_64, as root, with `/dev/kvm`. An Alpine WSL
@@ -261,10 +268,10 @@ use. NetBSD's git mirror has the source, and `MOUNT_9P_URL` in
 
 `provision.sh` builds it with the compiler and libraries from the sets, so
 the builder VM runs in two stages: `sets` makes the file system, installs
-the sets and pkgin and builds `mount_9p`, and `guest` installs `guest.tar`,
-which `mkimage.sh` makes in between, with `mount_9p` in
-`/usr/libexec/wsnetbsd`. The guest's `init` mounts the shares with it, or
-with NetBSD's if it doesn't run.
+the sets and builds `mount_9p`, and `guest` installs `guest.tar`, which
+`mkimage.sh` makes in between, with `mount_9p` in `/usr/libexec/wsnetbsd`,
+and then pkgin. The guest's `init` mounts the shares with it, or with
+NetBSD's if it doesn't run.
 
 ## Testing
 

@@ -34,6 +34,10 @@ sync_zone() {
 	zone=$($hostcall timezone) && /usr/libexec/wsnetbsd/timezone "$zone"
 }
 
+# An install made before the image had pkgin gets it once, from pkgsrc's
+# server. Until that works, it tries again at each boot.
+/usr/libexec/wsnetbsd/add-pkgin </dev/null >/dev/null 2>&1 &
+
 ports=
 n=0
 while :; do

@@ -1,0 +1,19 @@
+#!/bin/sh
+# add-pkgin [PKG_PATH]: installs pkgin, as NetBSD's installer offers to, from
+# PKG_PATH, by default pkgsrc's packages for the running NetBSD version, and
+# points it at those packages. It runs once: its mark keeps a pkgin the user
+# removed from coming back. The image build runs it with the packages it
+# pins, and the guest's watch script at each boot, for installs made before
+# the image had pkgin.
+mark=/var/db/wsnetbsd/pkgin
+[ -e "$mark" ] && exit 0
+if ! pkg_info -q -e pkgin; then
+	PKG_PATH=${1:-https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r)/All} \
+		pkg_add pkgin || exit 1
+	cat > /usr/pkg/etc/pkgin/repositories.conf <<'EOF'
+# pkgsrc's binary packages for the NetBSD version `uname -r` shows.
+https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$arch/$osrelease/All
+EOF
+fi
+mkdir -p "${mark%/*}"
+: > "$mark"
