@@ -10,6 +10,8 @@ QEMU_LOG=$RUN/qemu.log
 STATE=/var/lib/wsnetbsd
 # NetBSD's disk. QEMU leaves a hole in it wherever the guest writes zeros.
 IMAGE=$STATE/root.qcow2
+# NetBSD's swap disk, made empty at each boot and removed at each halt.
+SWAP=$STATE/swap
 # Shared read-only with the guest, which mounts it at /.wsl. Every process in
 # the guest can read all of it: NetBSD's 9p client ignores the permission
 # bits. Nothing secret goes in here.

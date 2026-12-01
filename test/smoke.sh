@@ -62,6 +62,10 @@ restart_monitor
 
 check "runs commands in NetBSD" NetBSD "$($shell -c 'uname -s')"
 check "gets half of WSL's CPUs" "$(( $(nproc) > 1 ? $(nproc) / 2 : 1 ))" "$($shell -c 'sysctl -n hw.ncpu')"
+# In 512-byte blocks. With no swap in WSL, NetBSD has none either.
+check "swaps to half as much as WSL" \
+	"$(awk '/^SwapTotal:/ { print int($2 / 2048) * 2048 }' /proc/meminfo)" \
+	"$($shell -c 'swapctl -l' | awk '/^\/dev\// { n += $2 } END { print n + 0 }')"
 $shell -c 'exit 7'
 check "passes the exit code" 7 "$?"
 check "passes stdin" hello "$(echo hello | $shell -c cat)"
@@ -237,6 +241,7 @@ while [ "$n" -lt 60 ] && /usr/libexec/wsnetbsd/vmctl status >/dev/null; do
 done
 check "halts when idle" yes \
 	"$(grep -q 'operating system has halted' /run/wsnetbsd/console.log && echo yes)"
+check "removes the swap disk" no "$([ -e /var/lib/wsnetbsd/swap ] && echo yes || echo no)"
 # What Windows shows at \\wsl.localhost\NetBSD\home\alice now.
 check "leaves a read-only note in the Alpine home" "root 555 yes" \
 	"$(stat -c '%U %a' /home/alice) $([ -f '/home/alice/NetBSD is not running.txt' ] && echo yes)"

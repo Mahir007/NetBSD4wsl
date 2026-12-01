@@ -181,6 +181,10 @@ keep `IDLE_HALT_SECONDS` well under that.
 
 ### Memory and speed
 
+NetBSD gets half of WSL's memory and half of its swap, which `memory` and
+`swap` in the `[wsl2]` section of `.wslconfig` set. The swap is a disk that
+starts empty at each boot and is deleted when NetBSD halts.
+
 NetBSD keeps files it has read or written in memory, up to all it has, and
 the memory stays taken from Windows until NetBSD halts. Lower
 `MAX_MEMORY_MIB` if that is too much.

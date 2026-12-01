@@ -1,6 +1,7 @@
 #!/bin/sh
 # Mounts the shares from the Alpine layer, takes the host name and the time
-# zone from Windows and prints sshd's host key for the Alpine layer. /.wsl
+# zone from Windows, turns on swap and prints sshd's host key for the Alpine
+# layer. /.wsl
 # holds the users' public keys, the host name, the time zone and links to
 # Windows programs. /mnt holds the Windows drives.
 
@@ -16,6 +17,14 @@ mount_share /dev/vio9p0 /.wsl || exit 1
 mount_share /dev/vio9p1 /mnt || echo "wsnetbsd: could not mount /mnt"
 [ -s /.wsl/hostname ] && hostname "$(cat /.wsl/hostname)"
 [ -s /.wsl/timezone ] && /usr/libexec/wsnetbsd/timezone "$(cat /.wsl/timezone)"
+
+# Swap on the empty disk the Alpine layer adds at each boot when WSL has
+# swap. A wedge of type swap needs no disklabel.
+if sysctl -n hw.disknames | grep -qw ld1; then
+	blocks=$(dkctl ld1 getgeometry | awk '{ print $5 }')
+	wedge=$(dkctl ld1 addwedge swap 0 "$blocks" swap) && swapctl -a "/dev/${wedge%% *}" ||
+		echo "wsnetbsd: could not swap to ld1"
+fi
 
 # The Alpine layer accepts the key from the first console line with the id it
 # chose for this boot. rc runs this before any user's program, and nothing

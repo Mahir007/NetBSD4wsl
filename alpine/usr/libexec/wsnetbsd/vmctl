@@ -19,6 +19,9 @@ memory_mib() {
 	if [ -n "$MAX_MEMORY_MIB" ] && [ "$half" -gt "$MAX_MEMORY_MIB" ]; then echo "$MAX_MEMORY_MIB"; else echo "$half"; fi
 }
 
+# Half of WSL's swap.
+swap_mib() { awk '/^SwapTotal:/ { print int($2 / 2048) }' /proc/meminfo; }
+
 # Half of WSL's CPUs. Unmapping a page in NetBSD waits for every CPU to
 # answer, and with all of WSL's CPUs some are busy running QEMU and Alpine.
 # Disk writes then run about 3 times slower, and parallel builds slower too.
@@ -161,12 +164,20 @@ boot_vm() {
 	net="$net,guestfwd=tcp:10.0.2.100:22-cmd:/usr/sbin/sshd -i -f $LIB/sshd_config"
 	net="$net,guestfwd=tcp:10.0.2.100:6000-cmd:/usr/bin/nc -N -U /tmp/.X11-unix/X0"
 	net="$net,guestfwd=tcp:10.0.2.100:4713-cmd:/usr/bin/nc -N -U /mnt/wslg/PulseServer"
+	# A new, empty swap disk, which the guest's init uses as ld1. Swapped-out
+	# pages need not outlive the boot, so QEMU ignores flushes to it.
+	rm -f "$SWAP"
+	swap=
+	if [ "$(swap_mib)" -gt 0 ] && (umask 077 && truncate -s "$(swap_mib)M" "$SWAP"); then
+		swap="-device virtio-blk-device,drive=swap -drive file=$SWAP,format=raw,if=none,id=swap,cache=unsafe"
+	fi
 	# Right after `wsl --terminate`, the last run's QEMU can hold the disk's
 	# lock for a moment while its writes drain.
 	#
 	# -daemonize discards what QEMU prints once it runs in the background.
 	# With -D, all of it goes to $QEMU_LOG, from before QEMU starts.
 	n=0
+	# shellcheck disable=SC2086 # $swap is several arguments, or none
 	until "$LIB/qemu-system-x86_64" -L "$LIB" \
 		-M microvm,x-option-roms=off,rtc=on,acpi=off,pic=off,accel=kvm \
 		-m "$(memory_mib)" -smp "$(cpus)" -cpu host,+invtsc \
@@ -182,7 +193,7 @@ boot_vm() {
 		-device virtio-9p-device,fsdev=host,mount_tag=host \
 		-fsdev "local,id=mnt,path=$DRIVES,security_model=none,multidevs=remap$mnt_ro" \
 		-device virtio-9p-device,fsdev=mnt,mount_tag=mnt \
-		-device virtio-rng-device \
+		-device virtio-rng-device $swap \
 		-chardev "socket,id=con,path=$RUN/console.sock,server=on,wait=off,logfile=$RUN/console.log" \
 		-serial chardev:con \
 		-display none -nodefaults \
@@ -298,7 +309,7 @@ stop_vm() {
 	rm -f "$READY"
 	unmount_homes
 	ssh_guest root -S "$FORWARD_CTL" -O exit netbsd >/dev/null 2>&1 || true
-	running || { unshare_drives; return 0; }
+	running || { rm -f "$SWAP"; unshare_drives; return 0; }
 	# shutdown(8) sleeps for several seconds, which loses the race against WSL
 	# stopping the distro 15 s after the last session ends. The halt runs
 	# detached because a halted guest never closes the ssh connection.
@@ -310,7 +321,7 @@ stop_vm() {
 		n=$((n + 1))
 	done
 	running && kill "$(cat "$RUN/qemu.pid")"
-	rm -f "$RUN/qemu.pid" "$RUN/ports"
+	rm -f "$RUN/qemu.pid" "$RUN/ports" "$SWAP"
 	unshare_drives
 }
 
