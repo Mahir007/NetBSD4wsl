@@ -101,7 +101,7 @@ xclock &
 ```
 
 X11's own programs are included, and OpenGL programs run on Mesa's llvmpipe
-renderer, on all of WSL's CPUs. For programs from pkgsrc that draw their own
+renderer, on NetBSD's CPUs. For programs from pkgsrc that draw their own
 text, install a font:
 
 ```
