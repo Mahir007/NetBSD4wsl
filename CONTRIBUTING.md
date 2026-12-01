@@ -226,9 +226,12 @@ activity for 60 days.
 ### QEMU
 
 `build/qemu/microvm-wsl.mak` lists the devices QEMU is built with. QEMU's 9p
-server ends a directory listing at the first entry it cannot stat, which hides
-most of `/mnt/c`. `build/qemu/9p-readdir-skip-unstatable.patch` skips such
-entries.
+server fails a directory listing at the first entry it cannot stat, or whose
+link it cannot read. `ls` and most other programs take the error for the end
+of the directory, so they show only part of it. `pagefile.sys` is such an
+entry, and so is a junction to a volume, such as the one Google Drive makes
+in a Windows profile. `build/qemu/9p-readdir-skip-unstatable.patch` leaves
+them out of the listing.
 
 ## Testing
 

@@ -1,18 +1,28 @@
 --- a/hw/9pfs/9p.c
 +++ b/hw/9pfs/9p.c
-@@ -2458,7 +2458,14 @@
+@@ -2456,13 +2456,21 @@
+         if (err < 0) {
+             break;
          }
++        /*
++         * 9P2000.u puts each entry's stat in the listing. An entry that cannot
++         * be stat'd, such as pagefile.sys on a Windows drive, or a symlink that
++         * cannot be read, such as a junction to a volume, must not end the
++         * listing there. Leave it out.
++         */
          err = v9fs_co_lstat(pdu, &path, &stbuf);
+-        if (err < 0) {
+-            break;
++        if (err == 0) {
++            err = stat_to_v9stat(pdu, &path, dent->d_name, &stbuf, &v9stat);
+         }
+-        err = stat_to_v9stat(pdu, &path, dent->d_name, &stbuf, &v9stat);
          if (err < 0) {
 -            break;
-+            /*
-+             * 9P2000.u puts each entry's stat in the listing. An entry that
-+             * cannot be stat'd, such as pagefile.sys on a Windows drive, must
-+             * not fail the whole directory, so leave it out.
-+             */
 +            v9fs_path_free(&path);
 +            saved_dir_pos = current_dir_pos;
++            err = 0;
 +            continue;
          }
-         err = stat_to_v9stat(pdu, &path, dent->d_name, &stbuf, &v9stat);
-         if (err < 0) {
+         if ((count + v9stat.size + 2) > max_count) {
+             /* Ran out of buffer. Set dir back to old position and return */

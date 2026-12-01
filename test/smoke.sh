@@ -161,6 +161,21 @@ until [ -S /tmp/.X11-unix/X0 ] || [ "$n" -gt 20 ]; do sleep 0.1; n=$((n + 1)); d
 check "sets DISPLAY when WSLg is there" 10.0.2.100:0 "$($shell -c 'echo $DISPLAY')"
 check "relays WSLg's X socket" relayed "$($shell -c 'timeout 5 nc -N 10.0.2.100 6000 </dev/null')"
 
+# A zombie's directory in /proc stands in for a Windows folder with a link
+# that can be stat'd but not read, such as a junction to a volume. Its cwd,
+# root and exe are such links, and mountinfo comes after them in the
+# listing. /mnt/y is shared from the next boot on. The zombie's parent is a
+# sleep that never reaps it.
+# shellcheck disable=SC2016 # expanded by that sh
+sh -c 'sleep 1 & echo $! > /tmp/zombie; exec sleep 600' &
+n=0
+until grep -qs '^State:[[:space:]]*Z' "/proc/$(cat /tmp/zombie 2>/dev/null)/status" || [ "$n" -gt 50 ]; do
+	sleep 0.1
+	n=$((n + 1))
+done
+mkdir -p /mnt/y
+mount --bind "/proc/$(cat /tmp/zombie)" /mnt/y
+
 # Makes NetBSD's files look like an older release's, one that does not print
 # its host key. The next boot installs this release's again.
 $shell -c '
@@ -186,6 +201,8 @@ check "halts when idle" yes \
 check "boots again for a new session" NetBSD "$($shell -c 'uname -s')"
 check "finds the disk clean after the halt" yes \
 	"$(grep -q 'file system is clean' /run/wsnetbsd/console.log && echo yes)"
+check "lists a folder past a link it cannot read" yes \
+	"$($shell -c 'ls /mnt/y' | grep -qx mountinfo && echo yes)"
 
 check "updates NetBSD's files at boot" yes \
 	"$(grep -q "updating NetBSD's files" /run/wsnetbsd/monitor.log && echo yes)"
