@@ -196,6 +196,9 @@ the distribution's virtual disk is sparse:
 
 ## Upgrading
 
+`wsl -d NetBSD -e cat /usr/lib/wsnetbsd/version` shows the installed
+release, as does `NetBSD.exe --version` for a `.zip` install.
+
 Download the new release's `.wsl` or `.zip` and close every NetBSD window. In
 the folder with the download, run:
 
