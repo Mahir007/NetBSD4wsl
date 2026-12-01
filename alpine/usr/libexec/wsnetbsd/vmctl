@@ -25,7 +25,7 @@ memory_mib() {
 cpus() {
 	half=$(($(nproc) / 2))
 	[ "$half" -ge 1 ] || half=1
-	if [ "$half" -gt "$MAX_CPUS" ]; then echo "$MAX_CPUS"; else echo "$half"; fi
+	if [ -n "$MAX_CPUS" ] && [ "$half" -gt "$MAX_CPUS" ]; then echo "$MAX_CPUS"; else echo "$half"; fi
 }
 
 # Prints a TCP port from 22022 up that nothing listens on. All WSL
