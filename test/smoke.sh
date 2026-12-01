@@ -209,6 +209,11 @@ done
 mkdir -p /mnt/y
 mount --bind "/proc/$(cat /tmp/zombie)" /mnt/y
 
+# WSL writes the time zone it takes from Windows to /etc/timezone, if the
+# zone's file is there for it to link /etc/localtime to.
+check "has the time zones WSL needs" yes "$([ -f /usr/share/zoneinfo/Asia/Tokyo ] && echo yes)"
+echo Asia/Tokyo > /etc/timezone
+
 # Makes NetBSD's files look like an older release's, one that does not print
 # its host key. The next boot installs this release's again.
 $shell -c '
@@ -239,6 +244,7 @@ check "finds the disk clean after the halt" yes \
 	"$(grep -q 'file system is clean' /run/wsnetbsd/console.log && echo yes)"
 check "lists a folder past a link it cannot read" yes \
 	"$($shell -c 'ls /mnt/y' | grep -qx mountinfo && echo yes)"
+check "takes the time zone from Windows" JST "$($shell -c 'date +%Z')"
 
 check "updates NetBSD's files at boot" yes \
 	"$(grep -q "updating NetBSD's files" /run/wsnetbsd/monitor.log && echo yes)"
@@ -251,6 +257,15 @@ check "removes files the release dropped" no \
 	"$($shell -c 'test -e /usr/libexec/wsnetbsd/dropped && echo yes || echo no')"
 check "puts back its settings" 1 "$($shell -c 'grep -c "^no_swap=YES$" /etc/rc.conf')"
 check "keeps the user's settings" "# mine" "$($shell -c 'tail -n 1 /etc/rc.conf')"
+
+# The guest asks for the time zone every 30 seconds or so.
+echo Asia/Kolkata > /etc/timezone
+n=0
+until [ "$($shell -c 'date +%Z')" = IST ] || [ "$n" -ge 45 ]; do
+	sleep 1
+	n=$((n + 1))
+done
+check "follows a change of time zone" IST "$($shell -c 'date +%Z')"
 
 # Upgrades to the same release, which CI mounts at /dist. They stop NetBSD
 # and replace the Alpine layer.

@@ -85,6 +85,11 @@ sshd opens each connection from inside and reaches programs that listen only
 on localhost. WSL forwards those Alpine listeners to Windows. The same script
 resets the clock when it drifts from Alpine's.
 
+WSL gives Alpine Windows' time zone when tzdata has it, and writes its name
+to `/etc/timezone`. `vmctl` copies that to `/.wsl/timezone`, where the
+guest's `init` takes it at boot. `watch` asks `hostcall` for it every 30
+seconds, to follow a change.
+
 The monitor mounts a user's NetBSD home over their Alpine home with sshfs
 while they have a session. Windows sees Alpine's files through WSL's 9p
 server, as the default user, and so sees the NetBSD home. Without a

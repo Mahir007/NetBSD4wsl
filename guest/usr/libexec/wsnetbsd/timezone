@@ -1,0 +1,10 @@
+#!/bin/sh
+# timezone ZONE: makes ZONE, a name such as Europe/London, NetBSD's time zone,
+# if NetBSD has it. The Alpine layer passes on the one WSL takes from Windows.
+zone=${1:-}
+case $zone in
+'' | /* | *..* | *[!A-Za-z0-9_+/-]*) exit 1 ;;
+esac
+file=/usr/share/zoneinfo/$zone
+[ -f "$file" ] || exit 1
+[ "$(readlink /etc/localtime)" = "$file" ] || ln -sf "$file" /etc/localtime

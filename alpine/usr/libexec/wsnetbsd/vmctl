@@ -124,6 +124,8 @@ boot_vm() {
 	# The guest's hostcall accepts only this key for Alpine.
 	printf '10.0.2.100 %s\n' "$(ssh-keygen -y -f "$HOST_KEY")" > "$HOSTDIR/known_hosts"
 	hostname > "$HOSTDIR/hostname"
+	# WSL writes the time zone it takes from Windows here, if tzdata has it.
+	cat /etc/timezone > "$HOSTDIR/timezone" 2>/dev/null || : > "$HOSTDIR/timezone"
 	# Without the drives the guest gets an empty, read-only /mnt.
 	mnt_ro=
 	if ! share_drives; then

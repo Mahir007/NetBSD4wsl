@@ -5,6 +5,7 @@
 #   wslpath [ARG...]        translate a path, as wslpath(1) in DIR
 #   ports [HOST:PORT...]    forward these guest TCP ports (root only)
 #   time                    print the time in seconds since the epoch
+#   timezone                print the time zone WSL took from Windows
 # shellcheck source=common
 . /usr/libexec/wsnetbsd/common
 
@@ -99,6 +100,9 @@ ports)
 	;;
 time)
 	date +%s
+	;;
+timezone)
+	cat /etc/timezone
 	;;
 *)
 	echo "hostcall: unknown request $request" >&2

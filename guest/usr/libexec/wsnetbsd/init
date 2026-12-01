@@ -1,8 +1,8 @@
 #!/bin/sh
-# Mounts the shares from the Alpine layer, takes the host name from Windows and
-# prints sshd's host key for the Alpine layer. /.wsl holds the users' public
-# keys, the host name and links to Windows programs. /mnt holds the Windows
-# drives.
+# Mounts the shares from the Alpine layer, takes the host name and the time
+# zone from Windows and prints sshd's host key for the Alpine layer. /.wsl
+# holds the users' public keys, the host name, the time zone and links to
+# Windows programs. /mnt holds the Windows drives.
 
 # mount_share DEVICE DIR: mounts a share with wsNetBSD's mount_9p, which shows
 # each file's owner, or with NetBSD's, which shows every file as root's, if
@@ -15,6 +15,7 @@ mount_share() {
 mount_share /dev/vio9p0 /.wsl || exit 1
 mount_share /dev/vio9p1 /mnt || echo "wsnetbsd: could not mount /mnt"
 [ -s /.wsl/hostname ] && hostname "$(cat /.wsl/hostname)"
+[ -s /.wsl/timezone ] && /usr/libexec/wsnetbsd/timezone "$(cat /.wsl/timezone)"
 
 # The Alpine layer accepts the key from the first console line with the id it
 # chose for this boot. rc runs this before any user's program, and nothing

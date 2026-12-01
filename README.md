@@ -139,7 +139,7 @@ note, and nothing can be saved in it. root's home is not shared.
 
 Variables named in `WSLENV` reach NetBSD, as do the ones Windows Terminal sets.
 `LANG` is `C.UTF-8` unless `WSLENV` brings another. The host name is the
-Windows computer name.
+Windows computer name, and the time zone follows Windows'.
 
 ### More users
 
