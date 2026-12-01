@@ -152,6 +152,9 @@ boot_vm() {
 	net="$net,guestfwd=tcp:10.0.2.100:4713-cmd:/usr/bin/nc -N -U /mnt/wslg/PulseServer"
 	# Right after `wsl --terminate`, the last run's QEMU can hold the disk's
 	# lock for a moment while its writes drain.
+	#
+	# -daemonize discards what QEMU prints once it runs in the background.
+	# With -D, all of it goes to $QEMU_LOG, from before QEMU starts.
 	n=0
 	until "$LIB/qemu-system-x86_64" -L "$LIB" \
 		-M microvm,x-option-roms=off,rtc=on,acpi=off,pic=off,accel=kvm \
@@ -172,10 +175,13 @@ boot_vm() {
 		-chardev "socket,id=con,path=$RUN/console.sock,server=on,wait=off,logfile=$RUN/console.log" \
 		-serial chardev:con \
 		-display none -nodefaults \
-		-daemonize -pidfile "$RUN/qemu.pid" 9>&-
+		-D "$QEMU_LOG" -daemonize -pidfile "$RUN/qemu.pid" 9>&-
 	do
 		n=$((n + 1))
-		[ "$n" -lt 10 ] || return 1
+		if [ "$n" -ge 10 ]; then
+			sed 's/^/qemu: /' "$QEMU_LOG" >&2
+			return 1
+		fi
 		sleep 1
 	done
 }

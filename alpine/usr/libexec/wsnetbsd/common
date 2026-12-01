@@ -5,6 +5,8 @@ RUN=/run/wsnetbsd
 READY=$RUN/ready
 FAILED=$RUN/failed
 SESSIONS=$RUN/sessions
+# What QEMU printed since NetBSD last started.
+QEMU_LOG=$RUN/qemu.log
 STATE=/var/lib/wsnetbsd
 # NetBSD's disk. QEMU leaves a hole in it wherever the guest writes zeros.
 IMAGE=$STATE/root.qcow2
@@ -175,7 +177,7 @@ session_begin() {
 			session_end
 			echo "wsnetbsd: NetBSD did not start." >&2
 			tail -n 3 "$RUN/monitor.log" 2>/dev/null | sed 's/^/  /' >&2
-			echo "See $RUN/monitor.log and $RUN/console.log in the Alpine layer." >&2
+			echo "See $RUN/monitor.log, $QEMU_LOG and $RUN/console.log in the Alpine layer." >&2
 			echo "NetBSD's console: wsl -d ${WSL_DISTRO_NAME:-NetBSD} -u root -e /usr/libexec/wsnetbsd/console" >&2
 			return 1
 		fi

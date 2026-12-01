@@ -283,6 +283,7 @@ layer:
 
 ```
 wsl -d NetBSD -e cat /run/wsnetbsd/monitor.log
+wsl -d NetBSD -e cat /run/wsnetbsd/qemu.log
 wsl -d NetBSD -e cat /run/wsnetbsd/console.log
 ```
 

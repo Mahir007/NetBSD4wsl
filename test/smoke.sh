@@ -68,6 +68,7 @@ touch /mnt/z/smoke /mnt/wslg/smoke
 check "shares the Windows drives" yes "$($shell -c 'test -f /mnt/z/smoke && echo yes')"
 check "shares nothing else under /mnt" z "$($shell -c 'ls -A /mnt' | xargs)"
 check "keeps the disk for root" 600 "$(stat -c %a /var/lib/wsnetbsd/root.qcow2)"
+check "keeps QEMU's log" yes "$([ -f /run/wsnetbsd/qemu.log ] && echo yes)"
 check "uses the Alpine host name" "$(hostname)" "$($shell -c hostname)"
 # The console script needs a terminal, so this checks only the guest's side.
 check "has a login prompt on the console" yes \
@@ -273,7 +274,7 @@ check "finishes an upgrade that stopped partway" 0 "$rc"
 check "starts NetBSD after that" kept "$($shell -c 'cat /var/tmp/upgrade-test')"
 
 if [ "$failed" != 0 ]; then
-	for f in /tmp/monitor-before-upgrade.log /run/wsnetbsd/monitor.log; do
+	for f in /tmp/monitor-before-upgrade.log /run/wsnetbsd/monitor.log /run/wsnetbsd/qemu.log; do
 		echo "$f:"
 		sed 's/^/  /' "$f" 2>/dev/null
 	done
