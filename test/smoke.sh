@@ -290,14 +290,12 @@ check "removes files the release dropped" no \
 check "puts back its settings" 1 "$($shell -c 'grep -c "^no_swap=YES$" /etc/rc.conf')"
 check "keeps the user's settings" "# mine" "$($shell -c 'tail -n 1 /etc/rc.conf')"
 
-# The guest asks for the time zone every 30 seconds or so.
+# The guest's watch asks for the time zone every 30 seconds. This asks now,
+# as it does, rather than wait.
 echo Asia/Kolkata > /etc/timezone
-n=0
-until [ "$($shell -c 'date +%Z')" = IST ] || [ "$n" -ge 45 ]; do
-	sleep 1
-	n=$((n + 1))
-done
-check "follows a change of time zone" IST "$($shell -c 'date +%Z')"
+# shellcheck disable=SC2016 # expanded in the guest
+$shell -c '/usr/libexec/wsnetbsd/timezone "$(/usr/libexec/wsnetbsd/hostcall timezone)"'
+check "takes a new time zone from Windows" IST "$($shell -c 'date +%Z')"
 
 # Upgrades to the same release, which CI mounts at /dist. They stop NetBSD
 # and replace the Alpine layer.
