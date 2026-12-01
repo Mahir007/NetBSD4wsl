@@ -179,6 +179,19 @@ They apply the next time the distribution starts. WSL stops the distribution
 `%USERPROFILE%\.wslconfig` sets. NetBSD needs about 3 seconds to halt, so
 keep `IDLE_HALT_SECONDS` well under that.
 
+### Memory and speed
+
+NetBSD keeps files it has read or written in memory, up to all it has, and
+the memory stays taken from Windows until NetBSD halts. Lower
+`MAX_MEMORY_MIB` if that is too much.
+
+Giving NetBSD more than half of WSL's CPUs makes it slower. With all of
+them, disk writes ran 3 times slower and a parallel build took 70% longer.
+
+Files on Windows drives read at about 30 MB/s the first time, because
+NetBSD's kernel reads them 16 KiB at a time and waits for each read. Later
+reads come from memory. NetBSD's own disk writes at about 130 MB/s.
+
 ### Disk
 
 NetBSD has a 64 GB disk, stored as a file that grows as you use it. The file
