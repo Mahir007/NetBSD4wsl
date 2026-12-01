@@ -72,7 +72,10 @@ EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || d
 GUEST_EPOCH=${GUEST_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct -- guest build/mount_9p 2>/dev/null || true)}
 GUEST_EPOCH=${GUEST_EPOCH:-$EPOCH}
 WORK=${WORK:-/var/tmp/wsnetbsd-build}
+# Downloads. NetBSD's files and QEMU's source have folders of their own, which
+# CI caches by their versions and restores only for the builds that use them.
 DL=$WORK/dl
+NETBSD_DL=$WORK/dl-netbsd
 
 # build_version: prints VERSION, or 0.0.0-dev+COMMIT without it.
 build_version() {
@@ -116,7 +119,7 @@ fetch_minirootfs() {
 	fetch "$ALPINE_URL/releases/x86_64/${MINIROOTFS##*/}" "$MINIROOTFS" "$ALPINE_SHA512"
 }
 
-QEMU_TAR=$DL/qemu-$QEMU_VERSION.tar.xz
+QEMU_TAR=$WORK/dl-qemu/qemu-$QEMU_VERSION.tar.xz
 fetch_qemu() {
 	fetch "https://download.qemu.org/${QEMU_TAR##*/}" "$QEMU_TAR" "$QEMU_SHA512"
 }

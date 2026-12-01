@@ -14,19 +14,19 @@ QEMU_BIN=$WORK/out/qemu/qemu-system-x86_64
 apk_install "$ROOT/build/apk-build.lock"
 
 log "fetching NetBSD $NETBSD_VERSION"
-fetch_netbsd amd64/binary/kernel/netbsd-MICROVM.gz "$DL/netbsd-MICROVM.gz"
+fetch_netbsd amd64/binary/kernel/netbsd-MICROVM.gz "$NETBSD_DL/netbsd-MICROVM.gz"
 LIVE=NetBSD-$NETBSD_VERSION-amd64-live.img.gz
-fetch_netbsd "images/$LIVE" "$DL/$LIVE"
+fetch_netbsd "images/$LIVE" "$NETBSD_DL/$LIVE"
 SHARE=$WORK/share
 rm -rf "$SHARE"
 mkdir -p "$SHARE/sets"
 for s in $NETBSD_SETS kern-MICROVM; do
-	fetch_netbsd "amd64/binary/sets/$s.tar.xz" "$DL/sets/$s.tar.xz"
-	ln "$DL/sets/$s.tar.xz" "$SHARE/sets/$s.tar.xz"
+	fetch_netbsd "amd64/binary/sets/$s.tar.xz" "$NETBSD_DL/sets/$s.tar.xz"
+	ln "$NETBSD_DL/sets/$s.tar.xz" "$SHARE/sets/$s.tar.xz"
 done
 # Outside sets/: provision.sh takes only Mesa's software renderer from it.
-fetch_netbsd amd64/binary/sets/xserver.tar.xz "$DL/sets/xserver.tar.xz"
-ln "$DL/sets/xserver.tar.xz" "$SHARE/xserver.tar.xz"
+fetch_netbsd amd64/binary/sets/xserver.tar.xz "$NETBSD_DL/sets/xserver.tar.xz"
+ln "$NETBSD_DL/sets/xserver.tar.xz" "$SHARE/xserver.tar.xz"
 
 log "fetching pkgin"
 mkdir -p "$SHARE/packages"
@@ -36,8 +36,8 @@ while read -r hash path; do
 	ln "$DL/pkgsrc/${path##*/}" "$SHARE/packages/"
 done < "$ROOT/build/pkgsrc.lock"
 
-[ -f "$DL/netbsd-MICROVM" ] || gunzip -k "$DL/netbsd-MICROVM.gz"
-[ -f "$WORK/live.img" ] || gunzip -kc "$DL/$LIVE" > "$WORK/live.img"
+[ -f "$NETBSD_DL/netbsd-MICROVM" ] || gunzip -k "$NETBSD_DL/netbsd-MICROVM.gz"
+[ -f "$WORK/live.img" ] || gunzip -kc "$NETBSD_DL/$LIVE" > "$WORK/live.img"
 
 cp "$ROOT/build/provision.sh" "$SHARE/"
 
@@ -72,7 +72,7 @@ log "booting builder VM"
 "$QEMU_BIN" -L "$WORK/out/qemu" \
 	-M microvm,x-option-roms=off,rtc=on,acpi=off,pic=off,accel=kvm \
 	-m 2048 -smp "$(nproc)" -cpu host,+invtsc \
-	-kernel "$DL/netbsd-MICROVM" -append "root=dk1 console=com rw" \
+	-kernel "$NETBSD_DL/netbsd-MICROVM" -append "root=dk1 console=com rw" \
 	-global virtio-mmio.force-legacy=false \
 	-device virtio-blk-device,drive=live \
 	-drive file="$WORK/live.img",format=raw,if=none,id=live,snapshot=on \
@@ -139,7 +139,7 @@ provision guest 600
 
 kill "$QEMU" 2>/dev/null || true
 wait "$QEMU" 2>/dev/null || true
-cp "$DL/netbsd-MICROVM" "$WORK/out/kernel"
+cp "$NETBSD_DL/netbsd-MICROVM" "$WORK/out/kernel"
 # A qcow2 file holds only the blocks in use, so the 64 GB disk ships as about
 # 1 GB, and QEMU boots it as it is.
 log "converting the disk to qcow2"
