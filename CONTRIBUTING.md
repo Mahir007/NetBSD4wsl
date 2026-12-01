@@ -74,6 +74,9 @@ in `console.log` with the id to `/run/wsnetbsd/known_hosts`, which
 guest. The 1.0.0 alphas' guests do not print it, so an install of one can't
 be upgraded.
 
+QEMU's forward also makes NetBSD's sshd reachable from Windows localhost,
+so `setup` turns off its password logins.
+
 Any NetBSD user can run programs in Alpine as themselves, through
 `hostcall`. `root.qcow2`, which holds NetBSD's keys, is readable only by root.
 

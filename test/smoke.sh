@@ -171,6 +171,11 @@ cp /tmp/known_hosts /run/wsnetbsd/known_hosts
 check "gives NetBSD Alpine's host key" \
 	"$(ssh-keygen -y -f /var/lib/wsnetbsd/ssh_host_ed25519_key | cut -d ' ' -f 2)" \
 	"$($shell -c "cut -d ' ' -f 3 /.wsl/known_hosts")"
+# Windows reaches NetBSD's sshd through QEMU's forward too. NetBSD's
+# sshd -T keeps the options' capitals.
+check "takes only keys at NetBSD's ssh server" \
+	"KbdInteractiveAuthentication no PasswordAuthentication no" \
+	"$($shell -c 'sshd -T' | grep -E '^(KbdInteractiveAuthentication|PasswordAuthentication) ' | sort | xargs)"
 
 $shell -c 'nohup sh -c "echo forwarded | nc -N -l 8123" >/dev/null 2>&1 &'
 check "forwards listening ports" forwarded "$(eventually 'timeout 2 nc 127.0.0.1 8123 </dev/null')"

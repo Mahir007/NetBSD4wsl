@@ -91,6 +91,10 @@ TCP ports that NetBSD programs listen on are forwarded to Windows `localhost`
 within a second or two, including ports open only on `127.0.0.1` or `::1`. A
 port that another WSL distribution is using is forwarded once it is free.
 
+NetBSD's ssh server is also on Windows `localhost:22022`, or the next free
+port, because wsNetBSD logs in through it. It accepts only keys: wsNetBSD's
+own and those in `~/.ssh/authorized_keys`.
+
 ### Graphical programs
 
 X11 programs open on the Windows desktop through WSLg, and PulseAudio programs

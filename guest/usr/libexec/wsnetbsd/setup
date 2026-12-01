@@ -73,11 +73,15 @@ if [ -e /var/db/wsnetbsd.running ]; then fsck_flags="-f -p"; fi
 EOF
 
 # /.wsl/bin holds links to Windows programs and goes last, as in WSL.
+# QEMU's forward makes sshd reachable from Windows localhost too, so it takes
+# keys only.
 block /etc/ssh/sshd_config first <<'EOF'
 # sshd uses the first value it reads, so settings above the begin mark
 # override these, and these override the ones below the end mark.
 AuthorizedKeysFile .ssh/authorized_keys /.wsl/keys/%u.pub
 SetEnv PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/X11R7/bin:/usr/pkg/sbin:/usr/pkg/bin:/usr/local/sbin:/usr/local/bin:/.wsl/bin LANG=C.UTF-8
+PasswordAuthentication no
+KbdInteractiveAuthentication no
 EOF
 
 # WSL kills the VM without warning when Windows shuts down. Writing dirty
