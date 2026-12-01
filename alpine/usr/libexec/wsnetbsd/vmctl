@@ -365,7 +365,8 @@ link_windows_programs() {
 	# shellcheck disable=SC2016 # the stub expands these
 	printf '#!/bin/sh\nexec /usr/local/bin/winexec "${0##*/}" "$@"\n' > "$stub"
 	chmod 755 "$stub"
-	printf %s "$1" | tr : '\n' | while read -r dir; do
+	# The newline ends the last folder, which read would drop without one.
+	printf '%s\n' "$1" | tr : '\n' | while read -r dir; do
 		for exe in "$dir"/*.exe; do
 			[ -e "$exe" ] || continue
 			[ -e "$new/${exe##*/}" ] || ln "$stub" "$new/${exe##*/}" || true
