@@ -32,7 +32,7 @@ FORWARD_CTL=$RUN/forward.ctl
 KNOWN_HOSTS=$RUN/known_hosts
 
 # Settings /etc/wsnetbsd.conf can override.
-MAX_MEMORY_MIB=8192
+MAX_MEMORY_MIB=
 MAX_CPUS=
 IDLE_HALT_SECONDS=5
 # Guest TCP ports never forwarded to Windows.

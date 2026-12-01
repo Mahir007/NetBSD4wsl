@@ -162,7 +162,7 @@ not start NetBSD.
 
 | Setting | Default | |
 |---|---|---|
-| `MAX_MEMORY_MIB` | 8192 | NetBSD gets half of WSL's memory, up to this |
+| `MAX_MEMORY_MIB` | none | NetBSD gets half of WSL's memory, up to this |
 | `MAX_CPUS` | none | NetBSD gets half of WSL's CPUs, up to this |
 | `IDLE_HALT_SECONDS` | 5 | How long NetBSD keeps running after the last session ends |
 | `NO_FORWARD_PORTS` | 22 | Ports never forwarded to Windows, separated by spaces |

@@ -13,10 +13,10 @@ HOST_KEY=$STATE/ssh_host_ed25519_key
 # them Alpine's root file system at /mnt/wslg/distro.
 DRIVES=$STATE/drives
 
+# Half of WSL's memory.
 memory_mib() {
-	total=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
-	half=$((total / 2))
-	if [ "$half" -gt "$MAX_MEMORY_MIB" ]; then echo "$MAX_MEMORY_MIB"; else echo "$half"; fi
+	half=$(awk '/^MemTotal:/ { print int($2 / 2048) }' /proc/meminfo)
+	if [ -n "$MAX_MEMORY_MIB" ] && [ "$half" -gt "$MAX_MEMORY_MIB" ]; then echo "$MAX_MEMORY_MIB"; else echo "$half"; fi
 }
 
 # Half of WSL's CPUs. Unmapping a page in NetBSD waits for every CPU to
