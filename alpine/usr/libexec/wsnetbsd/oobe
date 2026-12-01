@@ -23,6 +23,14 @@ while :; do
 	printf 'User name: '
 	read -r name || exit 1
 	[ -n "$name" ] || continue
+	# adduser keeps the uid of an account NetBSD or Alpine has of its own,
+	# such as postfix or toor, and that uid is not 1000. A user adduser made
+	# before has a key here.
+	if [ ! -f "$KEYS/$name" ] && valid_name "$name" &&
+		{ id "$name" >/dev/null 2>&1 || ssh_guest root -n netbsd "id $name" >/dev/null 2>&1; }; then
+		echo "$name is one of NetBSD's or Alpine's own accounts. Choose another name."
+		continue
+	fi
 	/usr/libexec/wsnetbsd/adduser "$name" >/dev/null && break
 done
 

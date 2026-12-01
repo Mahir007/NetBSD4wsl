@@ -100,6 +100,11 @@ printf '\n\n' | /usr/libexec/wsnetbsd/oobe >/dev/null 2>&1
 rc=$?
 check "requires a user name at first run" "1 no" \
 	"$rc $([ -e /var/lib/wsnetbsd/oobe-done ] && echo yes || echo no)"
+# postfix is one of NetBSD's own accounts, with uid 12.
+out=$(printf 'postfix\n' | /usr/libexec/wsnetbsd/oobe 2>&1)
+rc=$?
+check "refuses NetBSD's own accounts at first run" "1 yes no" \
+	"$rc $(printf '%s\n' "$out" | grep -q "one of NetBSD's or Alpine's own accounts" && echo yes) $(id postfix >/dev/null 2>&1 && echo yes || echo no)"
 # Answers as WSL's wslpath does while vmctl has the drives mounted a second
 # time for QEMU: it names that mount.
 printf '#!/bin/sh\necho /var/lib/wsnetbsd/drives/z/smoke\n' > /usr/bin/wslpath
