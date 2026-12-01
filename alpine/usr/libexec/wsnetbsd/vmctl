@@ -377,12 +377,25 @@ apply_default_user() {
 		echo "wsnetbsd: could not make $name the default user" >&2
 }
 
+# windows_dirs PATH: prints PATH with only the folders that are on a Windows
+# drive. PATH comes from a session file, which any user can write, and
+# hostcall looks up every user's Windows programs in it, root's too.
+windows_dirs() {
+	# The newline ends the last folder, which read would drop without one.
+	printf '%s\n' "$1" | tr : '\n' | while read -r dir; do
+		case $(readlink -f "$dir" 2>/dev/null) in
+		/mnt/[a-z] | /mnt/[a-z]/*) printf '%s\n' "$dir" ;;
+		esac
+	done | paste -sd : -
+}
+
 # link_windows_programs PATH: gives each .exe on the Windows PATH a script in
 # the directory the guest sees as /.wsl/bin, which runs the guest's winexec
 # with the script's name. They are hard links to one script: the guest's 9p
 # client cannot follow symlinks. A program named in capitals, such as
 # HOSTNAME.EXE, also gets its name in lower case, which Windows finds too.
 link_windows_programs() {
+	dirs=$(windows_dirs "$1")
 	new=$HOSTDIR/bin.new
 	rm -rf "$new"
 	mkdir "$new"
@@ -390,8 +403,7 @@ link_windows_programs() {
 	# shellcheck disable=SC2016 # the stub expands these
 	printf '#!/bin/sh\nexec /usr/local/bin/winexec "${0##*/}" "$@"\n' > "$stub"
 	chmod 755 "$stub"
-	# The newline ends the last folder, which read would drop without one.
-	printf '%s\n' "$1" | tr : '\n' | while read -r dir; do
+	printf '%s\n' "$dirs" | tr : '\n' | while read -r dir; do
 		for exe in "$dir"/*.[Ee][Xx][Ee]; do
 			[ -e "$exe" ] || continue
 			printf '%s\n' "${exe##*/}"
@@ -400,7 +412,7 @@ link_windows_programs() {
 		while IFS= read -r name; do
 			[ -e "$new/$name" ] || ln "$stub" "$new/$name" || true
 		done
-	printf '%s\n' "$1" > "$HOSTDIR/winpath"
+	printf '%s\n' "$dirs" > "$HOSTDIR/winpath"
 	rm -rf "${HOSTDIR:?}/bin"
 	mv "$new" "$HOSTDIR/bin"
 }

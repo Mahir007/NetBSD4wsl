@@ -121,6 +121,25 @@ chmod 755 /mnt/z/win/UPPER.EXE
 PATH=$PATH:/mnt/z/win $shell -c 'sleep 1'
 check "runs a Windows program named in capitals" upper "$(eventually "$shell -c UPPER.EXE")"
 check "also by its name in lower case" yes "$($shell -c 'test -x /.wsl/bin/upper.exe && echo yes')"
+# Any user can write a session file, with any PATH in it. Only the folders on
+# Windows drives count. LATER.EXE shows that the monitor read this one, and
+# the session lasts until then, or 30 s.
+mkdir /tmp/notwin
+printf '#!/bin/sh\necho outside\n' > /tmp/notwin/OUTSIDE.EXE
+printf '#!/bin/sh\necho later\n' > /mnt/z/win/LATER.EXE
+chmod 755 /tmp/notwin/OUTSIDE.EXE /mnt/z/win/LATER.EXE
+# shellcheck disable=SC2016 # expanded by alice's sh
+su -s /bin/sh alice -c '
+	f=/run/wsnetbsd/sessions/$$
+	echo /tmp/notwin:/mnt/z/win > $f
+	n=0
+	until [ -e /var/lib/wsnetbsd/host/bin/LATER.EXE ] || [ $n -ge 150 ]; do
+		sleep 0.2
+		n=$((n + 1))
+	done
+	rm $f'
+check "takes Windows programs only from Windows drives" "yes no /mnt/z/win" \
+	"$([ -e /var/lib/wsnetbsd/host/bin/LATER.EXE ] && echo yes) $([ -e /var/lib/wsnetbsd/host/bin/OUTSIDE.EXE ] && echo yes || echo no) $(cat /var/lib/wsnetbsd/host/winpath)"
 # Every process in the guest can read the share, so it holds no private keys.
 check "shares only public keys with the guest" "" \
 	"$(find /var/lib/wsnetbsd/host -type f ! -name '*.pub' -path '*/keys/*')"
