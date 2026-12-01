@@ -85,16 +85,23 @@ log "booting builder VM"
 QEMU=$!
 trap 'kill $QEMU $READER 2>/dev/null || true' EXIT
 
+# vm_die MESSAGE: shows the end of the builder VM's console, where CI's log
+# shows it too, and stops.
+vm_die() {
+	tr -d '\r' < "$VM/builder.log" | tail -n 40 | sed 's/^/  /' >&2
+	die "$1; see $VM/builder.log"
+}
+
 # waitfor REGEX SECONDS
 waitfor() {
 	n=$(($2 * 4))
 	while [ "$n" -gt 0 ]; do
 		tr -d '\r' < "$VM/builder.log" | grep -q "$1" && return 0
-		kill -0 "$QEMU" 2>/dev/null || die "builder VM exited; see $VM/builder.log"
+		kill -0 "$QEMU" 2>/dev/null || vm_die "builder VM exited"
 		sleep 0.25
 		n=$((n - 1))
 	done
-	die "timed out waiting for '$1'; see $VM/builder.log"
+	vm_die "timed out waiting for '$1'"
 }
 send() { printf '%s\n' "$1" > "$VM/ser.in"; }
 
@@ -108,10 +115,10 @@ send 'mkdir -p /tmp/h && mount_9p -cu /dev/vio9p0 /tmp/h'
 provision() {
 	send "sh /tmp/h/provision.sh $1; echo $1-\"\"done=\$?"
 	waitfor "$1-done=" "$2"
-	tr -d '\r' < "$VM/builder.log" | grep -q "$1-done=0" || die "provisioning failed; see $VM/builder.log"
+	tr -d '\r' < "$VM/builder.log" | grep -q "$1-done=0" || vm_die "provisioning failed"
 }
 provision sets 1200
-[ -f "$SHARE/out/mount_9p" ] || die "provision.sh built no mount_9p; see $VM/builder.log"
+[ -f "$SHARE/out/mount_9p" ] || vm_die "provision.sh built no mount_9p"
 
 # guest/ with its modes, and the mount_9p just built. provision.sh installs
 # it, and mkdist.sh puts the same file in the Alpine layer, which installs it
