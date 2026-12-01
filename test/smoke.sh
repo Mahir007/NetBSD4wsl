@@ -243,11 +243,10 @@ mount --bind "/proc/$(cat /tmp/zombie)" /mnt/y
 check "has the time zones WSL needs" yes "$([ -f /usr/share/zoneinfo/Asia/Tokyo ] && echo yes)"
 echo Asia/Tokyo > /etc/timezone
 
-# Makes NetBSD's files look like an older release's, one that does not print
-# its host key. The next boot installs this release's again.
+# Makes NetBSD's files look like an older release's. The next boot installs
+# this release's again.
 $shell -c '
 	echo old > /var/db/wsnetbsd/guest
-	sed -i "/wsnetbsd-host-key/d" /usr/libexec/wsnetbsd/init
 	echo "# changed" >> /usr/local/bin/wslpath
 	touch /usr/libexec/wsnetbsd/dropped
 	echo ./usr/libexec/wsnetbsd/dropped >> /var/db/wsnetbsd/files
@@ -281,8 +280,6 @@ check "updates NetBSD's files at boot" yes \
 check "marks NetBSD's files as this release's" "$(sha256sum /usr/lib/wsnetbsd/guest.tar | cut -d' ' -f1)" \
 	"$($shell -c 'cat /var/db/wsnetbsd/guest')"
 check "puts back changed files" 0 "$($shell -c 'grep -c changed /usr/local/bin/wslpath')"
-check "updates a NetBSD that does not print its host key" 1 \
-	"$($shell -c 'grep -c wsnetbsd-host-key /usr/libexec/wsnetbsd/init')"
 check "removes files the release dropped" no \
 	"$($shell -c 'test -e /usr/libexec/wsnetbsd/dropped && echo yes || echo no')"
 check "puts back its settings" 1 "$($shell -c 'grep -c "^no_swap=YES$" /etc/rc.conf')"

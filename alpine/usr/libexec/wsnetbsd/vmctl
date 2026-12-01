@@ -223,21 +223,13 @@ pin_host_key() {
 	mv -f "$KNOWN_HOSTS.new" "$KNOWN_HOSTS"
 }
 
-# guest_ssh ARG...: ssh_guest ARG..., or ssh_guest --unpinned ARG... while
-# the guest's host key is not known. A guest with an older release's files
-# does not print it, and needs this release's first. Only for reading the
-# guest's release, updating it and halting it, which send nothing secret.
-guest_ssh() {
-	if [ -s "$KNOWN_HOSTS" ]; then ssh_guest "$@"; else ssh_guest --unpinned "$@"; fi
-}
-
 # update_guest: installs this release's guest.tar in the guest, removes the
 # files the guest's last one had and this one lacks, and runs the new setup.
 # /var/db/wsnetbsd/guest then holds the tar's hash.
 update_guest() {
 	echo "wsnetbsd: updating NetBSD's files to this release's"
 	# shellcheck disable=SC2016 # expanded in the guest
-	guest_ssh root -T netbsd '
+	ssh_guest root -T netbsd '
 		set -eu
 		db=/var/db/wsnetbsd
 		mkdir -p $db
@@ -272,37 +264,35 @@ too_slow() {
 # Then each user gets a key in the guest for calling into Alpine. If only
 # that part fails, logins still work.
 check_ready() {
-	pinned=
-	pin_host_key && pinned=1
-	if guest_has=$(guest_ssh root -n netbsd 'cat /var/db/wsnetbsd/guest 2>/dev/null; :' 2>/dev/null); then
-		# Once per monitor, so a guest that keeps failing still starts.
-		if [ "$guest_has" != "$GUEST_ID" ] && [ -z "$guest_tried" ]; then
-			guest_tried=1
-			if update_guest; then
-				stop_vm
-				boot_vm
-				booted=$(date +%s)
-				return
-			fi
-			echo "wsnetbsd: could not update NetBSD's files" >&2
-		fi
-		# init prints the key before sshd starts, but the console can lag.
-		if [ -z "$pinned" ]; then
-			too_slow "NetBSD did not print its host key on the console"
-			return 0
-		fi
-		rc=0
-		# shellcheck disable=SC2046 # one argument per user
-		sync_guest_keys $(key_users) 2>/dev/null || rc=$?
-		# The guest's sshd stopped answering since the first call. The next
-		# call asks again.
-		[ "$rc" != 255 ] || return 0
-		[ "$rc" = 0 ] || echo "wsnetbsd: could not set up the keys the guest calls into Alpine with" >&2
-		rm -f "$FAILED"
-		: > "$READY"
-	else
-		too_slow "NetBSD's sshd does not answer"
+	# init prints the key before sshd starts, but the console can lag.
+	if ! pin_host_key; then
+		too_slow "NetBSD did not print its host key on the console"
+		return 0
 	fi
+	if ! guest_has=$(ssh_guest root -n netbsd 'cat /var/db/wsnetbsd/guest 2>/dev/null; :' 2>/dev/null); then
+		too_slow "NetBSD's sshd does not answer"
+		return 0
+	fi
+	# Once per monitor, so a guest that keeps failing still starts.
+	if [ "$guest_has" != "$GUEST_ID" ] && [ -z "$guest_tried" ]; then
+		guest_tried=1
+		if update_guest; then
+			stop_vm
+			boot_vm
+			booted=$(date +%s)
+			return
+		fi
+		echo "wsnetbsd: could not update NetBSD's files" >&2
+	fi
+	rc=0
+	# shellcheck disable=SC2046 # one argument per user
+	sync_guest_keys $(key_users) 2>/dev/null || rc=$?
+	# The guest's sshd stopped answering since the first call. The next
+	# call asks again.
+	[ "$rc" != 255 ] || return 0
+	[ "$rc" = 0 ] || echo "wsnetbsd: could not set up the keys the guest calls into Alpine with" >&2
+	rm -f "$FAILED"
+	: > "$READY"
 }
 
 stop_vm() {
@@ -313,7 +303,7 @@ stop_vm() {
 	# shutdown(8) sleeps for several seconds, which loses the race against WSL
 	# stopping the distro 15 s after the last session ends. The halt runs
 	# detached because a halted guest never closes the ssh connection.
-	guest_ssh root -n netbsd '(sh /etc/rc.shutdown; /sbin/halt -lq) </dev/null >/dev/null 2>&1 &' >/dev/null 2>&1 || true
+	ssh_guest root -n netbsd '(sh /etc/rc.shutdown; /sbin/halt -lq) </dev/null >/dev/null 2>&1 &' >/dev/null 2>&1 || true
 	n=0
 	# microvm has no ACPI, so the guest halts but cannot power the VM off.
 	while [ "$n" -lt 120 ] && running && ! grep -q 'operating system has halted' "$RUN/console.log"; do

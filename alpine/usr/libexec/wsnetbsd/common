@@ -43,26 +43,17 @@ NO_FORWARD_PORTS=22
 # shellcheck source=/dev/null
 [ -f /etc/wsnetbsd.conf ] && . /etc/wsnetbsd.conf
 
-# ssh_guest [--unpinned] USER [SSH_OPTION...] netbsd [COMMAND]: runs COMMAND,
-# or a login shell, as USER in the guest. "netbsd" is a placeholder host name.
-# The guest's host key must be the one in $KNOWN_HOSTS, unless --unpinned is
-# given. That is for vmctl alone, and only for commands that send the guest
-# nothing secret and whose answer cannot do harm.
+# ssh_guest USER [SSH_OPTION...] netbsd [COMMAND]: runs COMMAND, or a login
+# shell, as USER in the guest. "netbsd" is a placeholder host name. The
+# guest's host key must be the one in $KNOWN_HOSTS.
 ssh_guest() {
-	_known=$KNOWN_HOSTS
-	_check=yes
-	if [ "$1" = --unpinned ]; then
-		_known=/dev/null
-		_check=no
-		shift
-	fi
 	_user=$1
 	shift
 	ssh -F /dev/null -o HostName=127.0.0.1 -p "$(cat "$SSH_PORT_FILE")" \
 		-l "$_user" -i "$KEYS/$_user" -e none \
 		-o BatchMode=yes -o LogLevel=ERROR -o ConnectTimeout=2 \
 		-o HostKeyAlias=netbsd -o HostKeyAlgorithms=ssh-ed25519 \
-		-o StrictHostKeyChecking="$_check" -o UserKnownHostsFile="$_known" \
+		-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN_HOSTS" \
 		-o GlobalKnownHostsFile=/dev/null \
 		"$@"
 }

@@ -70,10 +70,9 @@ key on the console. rc runs `init` before `LOGIN`, so before cron, sshd or
 anything else a user could start, and nothing in the guest can read the id
 before `init` mounts `/.wsl`. The monitor writes the key from the first line
 in `console.log` with the id to `/run/wsnetbsd/known_hosts`, which
-`ssh_guest` and sshfs use. A guest with an older release's files prints no
-key. The monitor then connects without checking, but only to read the
-guest's release, install this release's files and halt it, which send
-nothing secret. The guest prints its key at the next boot.
+`ssh_guest` and sshfs use. Until that line appears, nothing connects to the
+guest. The 1.0.0 alphas' guests do not print it, so an install of one can't
+be upgraded.
 
 Any NetBSD user can run programs in Alpine as themselves, through
 `hostcall`. `root.qcow2`, which holds NetBSD's keys, is readable only by root.
