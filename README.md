@@ -389,5 +389,6 @@ PoCL starts threads, which on NetBSD works only in a program that loaded
 
 The scripts in this repository are under the MIT license, in `LICENSE`. The
 release also contains NetBSD, Alpine Linux, QEMU and wsldl, each under its own
-license. QEMU is under the GPL, version 2, and is built from the source that
-`build/common.sh` names, with the patch in `build/qemu/`.
+license. QEMU is under the GPL, version 2. Each release has the QEMU source
+it was built from, `qemu-VERSION.tar.xz`, and the release's source code has
+the patch in `build/qemu/` and the build options in `build/mkqemu.sh`.

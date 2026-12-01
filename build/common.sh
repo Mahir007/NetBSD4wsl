@@ -116,6 +116,11 @@ fetch_minirootfs() {
 	fetch "$ALPINE_URL/releases/x86_64/${MINIROOTFS##*/}" "$MINIROOTFS" "$ALPINE_SHA512"
 }
 
+QEMU_TAR=$DL/qemu-$QEMU_VERSION.tar.xz
+fetch_qemu() {
+	fetch "https://download.qemu.org/${QEMU_TAR##*/}" "$QEMU_TAR" "$QEMU_SHA512"
+}
+
 # apk_install LOCK [OPTION...]: installs the packages LOCK pins, passing apk
 # the OPTIONs. Each is downloaded once and checked against its SHA-256.
 apk_install() {

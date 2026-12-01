@@ -8,12 +8,11 @@ set -eu
 apk_install "$ROOT/build/apk-build.lock"
 
 SRC=$WORK/qemu-$QEMU_VERSION
-TAR=$DL/qemu-$QEMU_VERSION.tar.xz
-fetch "https://download.qemu.org/qemu-$QEMU_VERSION.tar.xz" "$TAR" "$QEMU_SHA512"
+fetch_qemu
 
 rm -rf "$SRC"
 mkdir -p "$WORK"
-tar -xJf "$TAR" -C "$WORK"
+tar -xJf "$QEMU_TAR" -C "$WORK"
 patch -d "$SRC" -p1 < "$ROOT/build/qemu/9p-readdir-skip-unstatable.patch"
 cp "$ROOT/build/qemu/microvm-wsl.mak" "$SRC/configs/devices/x86_64-softmmu/"
 

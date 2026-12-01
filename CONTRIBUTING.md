@@ -323,3 +323,7 @@ git tag -a v1.2.0 -m v1.2.0 -m "Summary"
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) type.
 Commits from before 1.0.0 have no type and go under other changes, so 1.0.0
 needs a summary.
+
+QEMU is under the GPL, so a build with a version also has QEMU's source
+tarball in its artifact, which `build/qemu-source.sh` copies there, and the
+release publishes it with the archives.

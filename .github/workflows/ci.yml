@@ -132,6 +132,14 @@ jobs:
               sh build/mklauncher.sh
               sh build/mkdist.sh'
           sudo chown -R "$(id -u):$(id -g)" work
+      # QEMU is under the GPL, so a build that can be published carries its
+      # source, and release.yml publishes it with the archives. Development
+      # builds are never published.
+      - name: QEMU's source
+        if: inputs.version != ''
+        env:
+          WORK: ${{ github.workspace }}/work
+        run: sh build/qemu-source.sh
       - name: Save downloads
         if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@v6
@@ -165,6 +173,7 @@ jobs:
             work/out/dist/*.zip
             work/out/dist/*.wsl
             work/out/dist/*.sha256
+            work/out/dist/*.tar.xz
           retention-days: 1
           if-no-files-found: error
 
