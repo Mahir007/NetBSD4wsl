@@ -10,8 +10,6 @@ NetBSD 11.1 as a WSL distribution.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Platform: Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-informational)
 
-[![Get it for Windows](docs/assets/windows-badge.svg)](https://github.com/Mahir007/NetBSD4wsl/releases)
-
 </div>
 
 `wsl -d NetBSD` opens a NetBSD shell, and commands, pipes, exit codes and the

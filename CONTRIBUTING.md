@@ -14,7 +14,7 @@
 | `build/` | Build scripts, pinned hashes, QEMU's device list, the patches and the release notes script. |
 | `test/smoke.sh` | Boots the rootfs and checks it, without Windows. |
 | `test/release-notes.sh` | Checks `build/release-notes.sh` against a temporary repository. |
-| `docs/assets` | The README's icon and download button. |
+| `docs/assets` | The README's logo. |
 
 ## Building
 
