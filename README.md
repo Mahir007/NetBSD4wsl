@@ -15,6 +15,8 @@ NetBSD 11.1 as a WSL distribution.
 `wsl -d NetBSD` opens a NetBSD shell, and commands, pipes, exit codes and the
 working directory pass through as they do for Linux distributions.
 
+![NetBSD in a Windows Terminal tab, after running fastfetch](docs/assets/screenshot.png)
+
 WSL can only run Linux, so the distribution is an Alpine Linux layer that boots
 NetBSD's MICROVM kernel under KVM and hands every session to it. NetBSD starts
 with the first session and halts a few seconds after the last one ends.
