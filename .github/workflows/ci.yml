@@ -49,8 +49,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo koalaman/shellcheck:v0.11.0 \
             build/*.sh test/*.sh \
-            alpine/usr/libexec/wsnetbsd/* \
-            guest/etc/rc.d/wsnetbsd guest/usr/libexec/wsnetbsd/* guest/usr/local/bin/*
+            alpine/usr/libexec/netbsd4wsl/* \
+            guest/etc/rc.d/netbsd4wsl guest/usr/libexec/netbsd4wsl/* guest/usr/local/bin/*
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
@@ -315,11 +315,11 @@ jobs:
       # test/smoke.sh says what the options are for.
       - name: Smoke test
         run: |
-          docker import dist/*.wsl wsnetbsd
+          docker import dist/*.wsl netbsd4wsl
           docker run --rm --device /dev/kvm --device /dev/fuse \
             --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
             --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" -v "$PWD/dist:/dist:ro" \
-            wsnetbsd /bin/sh /test/smoke.sh
+            netbsd4wsl /bin/sh /test/smoke.sh
 
   check:
     needs: build
@@ -340,14 +340,14 @@ jobs:
           foreach ($f in 'NetBSD.exe', 'rootfs.tar.gz') {
             if (-not (Test-Path "unpacked/$f")) { throw "$f is missing from $($zip.Name)" }
           }
-          $version = (tar -xzOf unpacked/rootfs.tar.gz usr/lib/wsnetbsd/version).Trim()
+          $version = (tar -xzOf unpacked/rootfs.tar.gz usr/lib/netbsd4wsl/version).Trim()
           if ($version -ne $env:VERSION) { throw "rootfs says $version, expected $env:VERSION" }
           "rootfs version $version"
           # A release build's NetBSD.exe is packed with UPX, so this runs the
           # packed launcher.
           $out = (& .\unpacked\NetBSD.exe --version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0) { throw "NetBSD.exe --version failed: $out" }
-          if (-not $out.StartsWith("wsNetBSD, version $env:VERSION ")) { throw "NetBSD.exe --version says '$out'" }
+          if (-not $out.StartsWith("NetBSD4wsl, version $env:VERSION ")) { throw "NetBSD.exe --version says '$out'" }
           $out
           $description = (Get-Item unpacked/NetBSD.exe).VersionInfo.FileDescription
           if ($description -ne 'NetBSD') { throw "NetBSD.exe says it is '$description'" }

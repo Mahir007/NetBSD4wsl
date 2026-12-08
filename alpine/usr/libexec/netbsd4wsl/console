@@ -2,7 +2,7 @@
 # console: attaches the terminal to NetBSD's serial console, whose login
 # prompt works without ssh. Run as root in the Alpine layer. Ctrl-] detaches.
 # shellcheck source=common
-. /usr/libexec/wsnetbsd/common
+. /usr/libexec/netbsd4wsl/common
 
 die() { echo "console: $*" >&2; exit 1; }
 

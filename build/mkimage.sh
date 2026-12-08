@@ -130,9 +130,9 @@ provision sets 1200
 G=$WORK/guest
 rm -rf "$G"
 cp -R "$ROOT/guest" "$G"
-cp "$SHARE/out/mount_9p" "$G/usr/libexec/wsnetbsd/"
+cp "$SHARE/out/mount_9p" "$G/usr/libexec/netbsd4wsl/"
 find "$G" -type f -exec chmod 644 {} +
-chmod 555 "$G/etc/rc.d/wsnetbsd" "$G"/usr/libexec/wsnetbsd/* "$G"/usr/local/bin/*
+chmod 555 "$G/etc/rc.d/netbsd4wsl" "$G"/usr/libexec/netbsd4wsl/* "$G"/usr/local/bin/*
 (cd "$G" && find . -type f | LC_ALL=C sort) |
 	tar -C "$G" -cf "$WORK/out/guest.tar" --format=ustar --no-recursion \
 		--owner=0 --group=0 --numeric-owner --mtime="@$GUEST_EPOCH" -T -

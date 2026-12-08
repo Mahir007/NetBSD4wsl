@@ -7,7 +7,7 @@
 # with a file of zeros and deletes it. QEMU turns zeros into holes in the
 # disk file.
 # shellcheck source=common
-. /usr/libexec/wsnetbsd/common
+. /usr/libexec/netbsd4wsl/common
 
 [ "$(id -u)" = 0 ] || { echo "compact: run as root" >&2; exit 1; }
 
@@ -22,7 +22,7 @@ echo "finishes, programs in NetBSD can run out of disk space."
 # four writers fill about twice as fast as one. More are no faster.
 # shellcheck disable=SC2016 # expanded in the guest
 ssh_guest root -n -T netbsd '
-	f=/var/tmp/.wsnetbsd-compact
+	f=/var/tmp/.netbsd4wsl-compact
 	pids=
 	trap "kill \$pids 2>/dev/null; rm -f $f.*; sync" EXIT HUP INT TERM
 	for i in 1 2 3 4; do

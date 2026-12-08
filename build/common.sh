@@ -47,7 +47,7 @@ WSLDL_SHA256=a79f0609c5ba64d558351c2e32adb8525763d21f125ab6cffffbb64522008add
 GOVERSIONINFO_VERSION=v1.7.0
 
 DISTRO_NAME=NetBSD
-PROJECT_URL=${PROJECT_URL:-https://github.com/Mahir007/wsNetBSD}
+PROJECT_URL=${PROJECT_URL:-https://github.com/Mahir007/NetBSD4wsl}
 
 log() { printf '==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -71,7 +71,7 @@ EPOCH=${SOURCE_DATE_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || d
 # when the tar's hash changes, so the hash changes only with them.
 GUEST_EPOCH=${GUEST_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct -- guest build/mount_9p 2>/dev/null || true)}
 GUEST_EPOCH=${GUEST_EPOCH:-$EPOCH}
-WORK=${WORK:-/var/tmp/wsnetbsd-build}
+WORK=${WORK:-/var/tmp/netbsd4wsl-build}
 # Downloads. NetBSD's files and QEMU's source have folders of their own, which
 # CI caches by their versions and restores only for the builds that use them.
 DL=$WORK/dl

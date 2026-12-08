@@ -1,13 +1,13 @@
 # Shared by the scripts in this directory. Sourced, not run.
 # shellcheck shell=sh disable=SC2034 # settings for the scripts that source this
 
-RUN=/run/wsnetbsd
+RUN=/run/netbsd4wsl
 READY=$RUN/ready
 FAILED=$RUN/failed
 SESSIONS=$RUN/sessions
 # What QEMU printed since NetBSD last started.
 QEMU_LOG=$RUN/qemu.log
-STATE=/var/lib/wsnetbsd
+STATE=/var/lib/netbsd4wsl
 # NetBSD's disk. QEMU leaves a hole in it wherever the guest writes zeros.
 IMAGE=$STATE/root.qcow2
 # NetBSD's swap disk, made empty at each boot and removed at each halt.
@@ -23,7 +23,7 @@ KEYS=$STATE/keys
 # GUEST_KEYS/USER.pub, which Alpine's sshd for the guest accepts. The guest
 # makes these keys, and their private halves never leave it.
 GUEST_KEYS=$STATE/guest-keys
-SHIM=/usr/libexec/wsnetbsd/shell
+SHIM=/usr/libexec/netbsd4wsl/shell
 # The port on 127.0.0.1 that QEMU forwards to the guest's sshd. vmctl picks
 # a free one at boot.
 SSH_PORT_FILE=$RUN/ssh-port
@@ -33,7 +33,7 @@ FORWARD_CTL=$RUN/forward.ctl
 # ssh_guest accepts no other.
 KNOWN_HOSTS=$RUN/known_hosts
 
-# Settings /etc/wsnetbsd.conf can override.
+# Settings /etc/netbsd4wsl.conf can override.
 MAX_MEMORY_MIB=
 MAX_CPUS=
 IDLE_HALT_SECONDS=5
@@ -41,7 +41,7 @@ IDLE_HALT_SECONDS=5
 NO_FORWARD_PORTS=22
 
 # shellcheck source=/dev/null
-[ -f /etc/wsnetbsd.conf ] && . /etc/wsnetbsd.conf
+[ -f /etc/netbsd4wsl.conf ] && . /etc/netbsd4wsl.conf
 
 # ssh_guest USER [SSH_OPTION...] netbsd [COMMAND]: runs COMMAND, or a login
 # shell, as USER in the guest. "netbsd" is a placeholder host name. The
@@ -71,7 +71,7 @@ make_key() {
 	mkdir -p "$KEYS" "$HOSTDIR/keys"
 	if [ ! -f "$_k" ]; then
 		rm -f "$_k.pub"
-		ssh-keygen -q -t ed25519 -N '' -C "$1@wsnetbsd" -f "$_k"
+		ssh-keygen -q -t ed25519 -N '' -C "$1@netbsd4wsl" -f "$_k"
 		rm -f "$_k.pub"
 	fi
 	chown "$1" "$_k"
@@ -85,19 +85,19 @@ make_key() {
 # for the guest accept it. Runs as root while the guest is up. Fails as ssh
 # does, with 255, when the guest's sshd does not answer.
 #
-# In the guest, /var/db/wsnetbsd/keys/USER is the key, which only USER can
-# read, and /var/db/wsnetbsd/ctl/USER the directory for hostcall's ssh control
-# socket, where only USER can write. Their parents belong to root, so no other
-# user can put anything in their place.
+# In the guest, /var/db/netbsd4wsl/keys/USER is the key, which only USER can
+# read, and /var/db/netbsd4wsl/ctl/USER the directory for hostcall's ssh
+# control socket, where only USER can write. Their parents belong to root, so
+# no other user can put anything in their place.
 sync_guest_keys() {
 	_users=
 	for _u; do
-		valid_name "$_u" || { echo "wsnetbsd: '$_u' is not a valid user name" >&2; return 1; }
+		valid_name "$_u" || { echo "netbsd4wsl: '$_u' is not a valid user name" >&2; return 1; }
 		_users="$_users $(quote "$_u")"
 	done
 	# shellcheck disable=SC2016 # expanded in the guest
 	_out=$(ssh_guest root -n netbsd 'set -eu
-		d=/var/db/wsnetbsd
+		d=/var/db/netbsd4wsl
 		umask 022
 		mkdir -p $d/keys $d/ctl
 		chown root:wheel $d $d/keys $d/ctl
@@ -126,7 +126,7 @@ sync_guest_keys() {
 		case " $* " in *" $_u "*) ;; *) _u= ;; esac
 		if [ -z "$_u" ] || [ "$_type" != ssh-ed25519 ] ||
 			! printf %s "$_key" | grep -Eqx '[A-Za-z0-9+/]{68}'; then
-			echo "wsnetbsd: the guest sent a malformed key" >&2
+			echo "netbsd4wsl: the guest sent a malformed key" >&2
 			continue
 		fi
 		# restrict turns off everything but the forced command; hostcall
@@ -147,7 +147,7 @@ seal_home() {
 	mkdir -p "$_h" || return
 	_note="$_h/NetBSD is not running.txt"
 	cat > "$_note" <<'EOF' || return
-This folder belongs to wsNetBSD's Alpine layer, and nothing can be saved in
+This folder belongs to NetBSD4wsl's Alpine layer, and nothing can be saved in
 it. Your NetBSD home folder appears here while you have a NetBSD window
 open. Open one, then refresh this folder.
 EOF
@@ -169,7 +169,7 @@ session_add() {
 	_n=0
 	until [ -d "$SESSIONS" ]; do
 		_n=$((_n + 1))
-		[ "$_n" -lt 400 ] || { echo "wsnetbsd: monitor did not start, see $RUN/monitor.log" >&2; return 1; }
+		[ "$_n" -lt 400 ] || { echo "netbsd4wsl: monitor did not start, see $RUN/monitor.log" >&2; return 1; }
 		sleep 0.05
 	done
 	SESSION=$SESSIONS/$$
@@ -186,10 +186,10 @@ session_begin() {
 		_n=$((_n + 1))
 		if [ -f "$FAILED" ] || [ "$_n" -ge 1200 ]; then
 			session_end
-			echo "wsnetbsd: NetBSD did not start." >&2
+			echo "netbsd4wsl: NetBSD did not start." >&2
 			tail -n 3 "$RUN/monitor.log" 2>/dev/null | sed 's/^/  /' >&2
 			echo "See $RUN/monitor.log, $QEMU_LOG and $RUN/console.log in the Alpine layer." >&2
-			echo "NetBSD's console: wsl -d ${WSL_DISTRO_NAME:-NetBSD} -u root -e /usr/libexec/wsnetbsd/console" >&2
+			echo "NetBSD's console: wsl -d ${WSL_DISTRO_NAME:-NetBSD} -u root -e /usr/libexec/netbsd4wsl/console" >&2
 			return 1
 		fi
 		sleep 0.05

@@ -4,9 +4,9 @@
 set -eu
 
 # shellcheck source=common
-. /usr/libexec/wsnetbsd/common
+. /usr/libexec/netbsd4wsl/common
 
-LIB=/usr/lib/wsnetbsd
+LIB=/usr/lib/netbsd4wsl
 HOST_KEY=$STATE/ssh_host_ed25519_key
 # What QEMU shares with the guest as /mnt: the Windows drives and nothing
 # else. The rest of Alpine's /mnt holds WSL's and WSLg's own mounts, among
@@ -94,7 +94,7 @@ write_smbios() {
 share_drives() {
 	unshare_drives
 	mkdir -p "$DRIVES"
-	mount -t tmpfs -o mode=755,size=64k,nosuid,nodev,noexec wsnetbsd-drives "$DRIVES" || return 1
+	mount -t tmpfs -o mode=755,size=64k,nosuid,nodev,noexec netbsd4wsl-drives "$DRIVES" || return 1
 	awk '$2 ~ /^\/mnt\/[a-z]$/ { print substr($2, 6) }' /proc/mounts | sort -u |
 		while read -r letter; do
 			mkdir "$DRIVES/$letter"
@@ -106,13 +106,13 @@ share_drives() {
 # Detaching the tmpfs detaches the drives on it too.
 unshare_drives() {
 	! mountpoint -q "$DRIVES" || umount -l "$DRIVES" ||
-		echo "wsnetbsd: could not unmount $DRIVES" >&2
+		echo "netbsd4wsl: could not unmount $DRIVES" >&2
 }
 
 boot_vm() {
 	# Left by an upgrade that stopped partway.
 	if [ -f "$STATE/upgrading" ]; then
-		echo "wsnetbsd: the upgrade to $(cat "$STATE/upgrading") did not finish. Run the upgrade again." >&2
+		echo "netbsd4wsl: the upgrade to $(cat "$STATE/upgrading") did not finish. Run the upgrade again." >&2
 		return 1
 	fi
 	# QEMU is built for x86-64-v3 CPUs and would crash on an older one.
@@ -121,11 +121,11 @@ boot_vm() {
 		grep -qw "$f" /proc/cpuinfo || missing="$missing $f"
 	done
 	if [ -n "$missing" ]; then
-		echo "wsnetbsd: this CPU lacks$missing. wsNetBSD needs an x86-64-v3 CPU, one with AVX2." >&2
+		echo "netbsd4wsl: this CPU lacks$missing. NetBSD4wsl needs an x86-64-v3 CPU, one with AVX2." >&2
 		return 1
 	fi
 	if [ ! -c /dev/kvm ]; then
-		echo "wsnetbsd: /dev/kvm is missing. NetBSD needs WSL 2 with nested virtualization." >&2
+		echo "netbsd4wsl: /dev/kvm is missing. NetBSD needs WSL 2 with nested virtualization." >&2
 		return 1
 	fi
 	# Any Alpine user can run programs as themselves from the guest, so the
@@ -141,7 +141,7 @@ boot_vm() {
 	# Without the drives the guest gets an empty, read-only /mnt.
 	mnt_ro=
 	if ! share_drives; then
-		echo "wsnetbsd: could not share the Windows drives with NetBSD" >&2
+		echo "netbsd4wsl: could not share the Windows drives with NetBSD" >&2
 		unshare_drives
 		mnt_ro=,readonly=on
 	fi
@@ -214,7 +214,7 @@ boot_vm() {
 pin_host_key() {
 	[ ! -s "$KNOWN_HOSTS" ] || return 0
 	key=$(tr -d '\r' < "$RUN/console.log" |
-		grep -oE "wsnetbsd-host-key $(cat "$HOSTDIR/boot-id") ssh-ed25519 [A-Za-z0-9+/]{68}" |
+		grep -oE "netbsd4wsl-host-key $(cat "$HOSTDIR/boot-id") ssh-ed25519 [A-Za-z0-9+/]{68}" |
 		head -n 1 | cut -d ' ' -f 4)
 	[ -n "$key" ] || return 1
 	echo "netbsd ssh-ed25519 $key" > "$KNOWN_HOSTS.new"
@@ -225,13 +225,13 @@ pin_host_key() {
 
 # update_guest: installs this release's guest.tar in the guest, removes the
 # files the guest's last one had and this one lacks, and runs the new setup.
-# /var/db/wsnetbsd/guest then holds the tar's hash.
+# /var/db/netbsd4wsl/guest then holds the tar's hash.
 update_guest() {
-	echo "wsnetbsd: updating NetBSD's files to this release's"
+	echo "netbsd4wsl: updating NetBSD's files to this release's"
 	# shellcheck disable=SC2016 # expanded in the guest
 	ssh_guest root -T netbsd '
 		set -eu
-		db=/var/db/wsnetbsd
+		db=/var/db/netbsd4wsl
 		mkdir -p $db
 		cat > $db/guest.tar
 		tar -tf $db/guest.tar | LC_ALL=C sort > $db/files.new
@@ -239,7 +239,7 @@ update_guest() {
 			LC_ALL=C comm -23 $db/files $db/files.new | (cd / && xargs rm -f)
 		fi
 		tar -xpf $db/guest.tar -C /
-		sh /usr/libexec/wsnetbsd/setup
+		sh /usr/libexec/netbsd4wsl/setup
 		mv $db/files.new $db/files
 		rm $db/guest.tar
 		echo '"$GUEST_ID"' > $db/guest
@@ -250,7 +250,7 @@ update_guest() {
 # at once instead of waiting.
 too_slow() {
 	if [ ! -f "$FAILED" ] && [ $(($(date +%s) - booted)) -ge 60 ]; then
-		echo "wsnetbsd: $1, see $RUN/console.log" >&2
+		echo "netbsd4wsl: $1, see $RUN/console.log" >&2
 		: > "$FAILED"
 	fi
 }
@@ -269,7 +269,7 @@ check_ready() {
 		too_slow "NetBSD did not print its host key on the console"
 		return 0
 	fi
-	if ! guest_has=$(ssh_guest root -n netbsd 'cat /var/db/wsnetbsd/guest 2>/dev/null; :' 2>/dev/null); then
+	if ! guest_has=$(ssh_guest root -n netbsd 'cat /var/db/netbsd4wsl/guest 2>/dev/null; :' 2>/dev/null); then
 		too_slow "NetBSD's sshd does not answer"
 		return 0
 	fi
@@ -282,7 +282,7 @@ check_ready() {
 			booted=$(date +%s)
 			return
 		fi
-		echo "wsnetbsd: could not update NetBSD's files" >&2
+		echo "netbsd4wsl: could not update NetBSD's files" >&2
 	fi
 	rc=0
 	# shellcheck disable=SC2046 # one argument per user
@@ -290,7 +290,7 @@ check_ready() {
 	# The guest's sshd stopped answering since the first call. The next
 	# call asks again.
 	[ "$rc" != 255 ] || return 0
-	[ "$rc" = 0 ] || echo "wsnetbsd: could not set up the keys the guest calls into Alpine with" >&2
+	[ "$rc" = 0 ] || echo "netbsd4wsl: could not set up the keys the guest calls into Alpine with" >&2
 	rm -f "$FAILED"
 	: > "$READY"
 }
@@ -331,7 +331,7 @@ mount_homes() {
 			-o UserKnownHostsFile="$KNOWN_HOSTS",GlobalKnownHostsFile=/dev/null \
 			-o ServerAliveInterval=5,reconnect,allow_other,default_permissions,idmap=none \
 			"$user@127.0.0.1:$home" "$home" 9>&- ||
-			echo "wsnetbsd: could not mount the NetBSD $home" >&2
+			echo "netbsd4wsl: could not mount the NetBSD $home" >&2
 	done
 }
 
@@ -364,7 +364,7 @@ apply_default_user() {
 	rm -f "$STATE/default-user"
 	use_interop || true
 	/mnt/c/Windows/System32/wsl.exe --manage "$distro" --set-default-user "$name" ||
-		echo "wsnetbsd: could not make $name the default user" >&2
+		echo "netbsd4wsl: could not make $name the default user" >&2
 }
 
 # windows_dirs PATH: prints PATH with only the folders that are on a Windows
@@ -424,14 +424,14 @@ cmd_monitor() {
 	# Only one monitor may own the VM. Children close the lock's descriptor so
 	# it dies with the monitor.
 	exec 9> "$RUN/monitor.lock"
-	flock -n 9 || { echo "wsnetbsd: a monitor is already running" >&2; exit 0; }
+	flock -n 9 || { echo "netbsd4wsl: a monitor is already running" >&2; exit 0; }
 	# For the upgrade command, which stops the monitor.
 	echo $$ > "$RUN/monitor.pid"
 	GUEST_ID=$(sha256sum "$LIB/guest.tar" | cut -d' ' -f1)
 	guest_tried=
 	# Also for users added before adduser did this.
 	for u in $(key_users); do
-		[ "$u" = root ] || seal_home "$u" || echo "wsnetbsd: could not make /home/$u read-only" >&2
+		[ "$u" = root ] || seal_home "$u" || echo "netbsd4wsl: could not make /home/$u read-only" >&2
 	done
 	mkdir -p "$SESSIONS"
 	chmod 1777 "$SESSIONS"

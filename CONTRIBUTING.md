@@ -17,22 +17,22 @@ process that starts or stops QEMU. The monitor boots NetBSD when the first
 session appears, so `wsl -e` into Alpine leaves it off, and halts it when no
 session has been attached for `IDLE_HALT_SECONDS`.
 
-Every user's login shell in Alpine is `/usr/libexec/wsnetbsd/shell`. It
-registers a session file in `/run/wsnetbsd/sessions`, waits for
-`/run/wsnetbsd/ready`, and runs the command or a login shell in NetBSD over
+Every user's login shell in Alpine is `/usr/libexec/netbsd4wsl/shell`. It
+registers a session file in `/run/netbsd4wsl/sessions`, waits for
+`/run/netbsd4wsl/ready`, and runs the command or a login shell in NetBSD over
 ssh, through a QEMU port forward on 127.0.0.1. The monitor takes the first
 free port from 22022 up, since all WSL distributions share one network
-namespace, and writes it to `/run/wsnetbsd/ssh-port`.
+namespace, and writes it to `/run/netbsd4wsl/ssh-port`.
 
 The monitor writes `ready` when the guest's sshd answers. If it has not
 answered 60 seconds after the boot, the monitor writes
-`/run/wsnetbsd/failed`, which makes logins fail without waiting, and keeps
+`/run/netbsd4wsl/failed`, which makes logins fail without waiting, and keeps
 asking. It removes `failed` when sshd answers or QEMU stops.
 
 The other direction uses a slirp `guestfwd` rule. A guest connection to
 `10.0.2.100:22` makes QEMU start `sshd -i` in Alpine with
-`alpine/usr/lib/wsnetbsd/sshd_config`, whose forced command is
-`alpine/usr/libexec/wsnetbsd/hostcall`. The guest uses it to run Windows
+`alpine/usr/lib/netbsd4wsl/sshd_config`, whose forced command is
+`alpine/usr/libexec/netbsd4wsl/hostcall`. The guest uses it to run Windows
 programs, translate paths, forward ports and read the time. Ports 6000 and
 4713 on the same address relay to WSLg's X server and PulseAudio sockets with
 `nc -U`. The login shim sets `DISPLAY` and `PULSE_SERVER` to match when those
@@ -42,8 +42,8 @@ every distribution shares.
 NetBSD's 9p client ignores the permission bits, so every process in NetBSD
 can read everything QEMU shares with it. The shares hold nothing secret:
 
-- `/.wsl` is `/var/lib/wsnetbsd/host`, read-only.
-- `/mnt` is `/var/lib/wsnetbsd/drives`, where `vmctl` bind-mounts each Windows
+- `/.wsl` is `/var/lib/netbsd4wsl/host`, read-only.
+- `/mnt` is `/var/lib/netbsd4wsl/drives`, where `vmctl` bind-mounts each Windows
   drive on a read-only tmpfs before QEMU starts. The rest of Alpine's `/mnt`
   holds WSL's and WSLg's mounts, among them Alpine's root file system at
   `/mnt/wslg/distro`. Where `vmctl` cannot mount, NetBSD's `/mnt` is empty.
@@ -51,15 +51,15 @@ can read everything QEMU shares with it. The shares hold nothing secret:
   `upgrade` turn its paths back into `/mnt` ones.
 
 Each user has a key for each direction. Alpine's is in
-`/var/lib/wsnetbsd/keys/USER`, readable by the user and root, and logs the
+`/var/lib/netbsd4wsl/keys/USER`, readable by the user and root, and logs the
 user in to NetBSD, whose sshd finds its public half in `/.wsl/keys`. NetBSD's
-is in `/var/db/wsnetbsd/keys/USER` in NetBSD, readable by the user and root,
+is in `/var/db/netbsd4wsl/keys/USER` in NetBSD, readable by the user and root,
 and is what `hostcall` calls into Alpine with. NetBSD generates it, and the
 Alpine sshd for the guest accepts its public half from
-`/var/lib/wsnetbsd/guest-keys`. Private keys never leave the system that
+`/var/lib/netbsd4wsl/guest-keys`. Private keys never leave the system that
 uses them. `adduser` sets up a user's keys. Each time NetBSD boots, the
 monitor sets up root's, and a NetBSD key for any user that has lost theirs.
-`hostcall`'s ssh control socket is in `/var/db/wsnetbsd/ctl/USER`, where only
+`hostcall`'s ssh control socket is in `/var/db/netbsd4wsl/ctl/USER`, where only
 the user can write.
 
 Each side's ssh accepts only the other's own host key. The guest's `hostcall`
@@ -69,7 +69,7 @@ to `/.wsl/boot-id`, and the guest's `init` prints the id and sshd's Ed25519
 key on the console. rc runs `init` before `LOGIN`, so before cron, sshd or
 anything else a user could start, and nothing in the guest can read the id
 before `init` mounts `/.wsl`. The monitor writes the key from the first line
-in `console.log` with the id to `/run/wsnetbsd/known_hosts`, which
+in `console.log` with the id to `/run/netbsd4wsl/known_hosts`, which
 `ssh_guest` and sshfs use. Until that line appears, nothing connects to the
 guest. The 1.0.0 alphas' guests do not print it, so an install of one can't
 be upgraded.
@@ -100,7 +100,7 @@ read-only folder of root's with a note in it. A file saved there would
 otherwise be hidden under the NetBSD home at the next session.
 
 `wsl --manage --set-default-user` stops the distribution at once, so the
-first-run script leaves the user in `/var/lib/wsnetbsd/default-user` and the
+first-run script leaves the user in `/var/lib/netbsd4wsl/default-user` and the
 monitor applies it after the next idle halt.
 
 QEMU's microvm machine has no SMBIOS tables, so `vmctl` writes a system table
@@ -110,11 +110,11 @@ machines do. NetBSD reads it as `machdep.dmi.*`.
 NetBSD frees a deleted file's blocks in the background, about 1 GB every 8
 seconds in the VM. On a journaled file system, a halt before that finishes
 leaks the blocks until a full fsck, which the clean journal never triggers.
-`guest/etc/rc.d/wsnetbsd` keeps `/var/db/wsnetbsd.running` from boot until a
+`guest/etc/rc.d/netbsd4wsl` keeps `/var/db/netbsd4wsl.running` from boot until a
 stop that finds free space settled, and `rc.conf` forces a full fsck at boot
 while it exists.
 
-QEMU's serial console is the socket `/run/wsnetbsd/console.sock`, which it
+QEMU's serial console is the socket `/run/netbsd4wsl/console.sock`, which it
 also logs to `console.log`. The `console` script registers a session but does
 not wait for `ready`, and connects the terminal to the socket with `nc -U`.
 It makes Ctrl-] the terminal's only signal key, so Ctrl-C and Ctrl-Z reach
@@ -135,34 +135,34 @@ archive's copy must not source the installed scripts, which are the old
 release's.
 
 That copy stops the monitor and NetBSD, writes the version it installs to
-`/var/lib/wsnetbsd/upgrading`, and extracts the archive over `/`, except the
+`/var/lib/netbsd4wsl/upgrading`, and extracts the archive over `/`, except the
 paths in its `KEEP` list, the account files and the symlinks. busybox tar
 removes each old symlink to an absolute path when it reaches it, and makes
 the new one only at the end. `/bin/sh` and the other busybox commands are
 such symlinks, so they would be missing until then. `mkdist.sh` lists the
-release's symlinks in `/usr/lib/wsnetbsd/links`, and the upgrade makes each
+release's symlinks in `/usr/lib/netbsd4wsl/links`, and the upgrade makes each
 one that changed beside its path and renames it over the old one.
 `/etc/passwd`, `/etc/shadow` and `/etc/group` get the release's accounts
 plus the users and groups only the installed files have. Each is written to
 a new file and renamed over the old one, so the users are never missing,
 wherever WSL stops the upgrade. It then removes the files that the old
-`/usr/lib/wsnetbsd/files` lists and the new one does not, removes
+`/usr/lib/netbsd4wsl/files` lists and the new one does not, removes
 `upgrading`, and starts the new monitor. While `upgrading` exists, `vmctl`
 does not start NetBSD and says to run the upgrade again.
 
 `mkimage.sh` packs `guest/` and the `mount_9p` it builds into `guest.tar`,
 which `provision.sh` installs in the image and `mkdist.sh` puts in
-`/usr/lib/wsnetbsd`. Its files get the time of the last commit to change
+`/usr/lib/netbsd4wsl`. Its files get the time of the last commit to change
 `guest/` or `build/mount_9p`, so its hash changes only with them and with
 the profile. CI passes that time in as `GUEST_EPOCH`, since git in the build
 container refuses a checkout another user owns. The guest keeps the
-hash of the tar it last installed in `/var/db/wsnetbsd/guest`, and its file
-list in `/var/db/wsnetbsd/files`. When the hash differs from the Alpine
+hash of the tar it last installed in `/var/db/netbsd4wsl/guest`, and its file
+list in `/var/db/netbsd4wsl/files`. When the hash differs from the Alpine
 layer's tar, the monitor installs the tar over ssh, removes the files the old
 list has and the new one lacks, runs `setup`, and boots NetBSD again before
 any login.
 
-`guest/usr/libexec/wsnetbsd/setup` writes wsNetBSD's settings into NetBSD's
+`guest/usr/libexec/netbsd4wsl/setup` writes NetBSD4wsl's settings into NetBSD's
 configuration files between marks, and replaces them on each run. A change
 to NetBSD that is not a file in `guest/` belongs in `setup`, or existing
 installs never get it.
@@ -181,7 +181,7 @@ sh build/mklauncher.sh   # NetBSD.exe, about 20 seconds
 sh build/mkdist.sh       # the .zip and .wsl, about 30 seconds
 ```
 
-Everything goes to `WORK`, `/var/tmp/wsnetbsd-build` by default. The archives
+Everything goes to `WORK`, `/var/tmp/netbsd4wsl-build` by default. The archives
 are in `$WORK/out/dist`. `VERSION` sets the version, which defaults to
 `0.0.0-dev+COMMIT`. `PROFILE` picks how QEMU, `NetBSD.exe` and `mount_9p`
 are compiled, and how hard `rootfs.tar.gz` is compressed:
@@ -210,7 +210,7 @@ version changes. `mkimage.sh` then converts the disk to qcow2, which holds
 only the blocks in use and boots without unpacking.
 
 `mklauncher.sh` compiles wsldl from source, since the released `wsldl.exe` has
-no icon. `alpine/usr/lib/wsnetbsd/netbsd.ico` is the icon for the launcher and
+no icon. `alpine/usr/lib/netbsd4wsl/netbsd.ico` is the icon for the launcher and
 for the Start menu entry of a `.wsl` install.
 
 Downloads are checked against pinned hashes: NetBSD's in
@@ -266,7 +266,7 @@ use. NetBSD's git mirror has the source, and `MOUNT_9P_URL` in
 the builder VM runs in two stages: `sets` makes the file system, installs
 the sets and pkgin and builds `mount_9p`, and `guest` installs `guest.tar`,
 which `mkimage.sh` makes in between, with `mount_9p` in
-`/usr/libexec/wsnetbsd`. The guest's `init` mounts the shares with it, or
+`/usr/libexec/netbsd4wsl`. The guest's `init` mounts the shares with it, or
 with NetBSD's if it doesn't run.
 
 ## Testing
@@ -278,11 +278,11 @@ NetBSD's files, and upgrades to the same release, which it reads from
 runs again:
 
 ```
-docker import "$WORK/out/dist/NetBSD-VERSION.wsl" wsnetbsd
+docker import "$WORK/out/dist/NetBSD-VERSION.wsl" netbsd4wsl
 docker run --rm --device /dev/kvm --device /dev/fuse \
   --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
   --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" -v "$WORK/out/dist:/dist:ro" \
-  wsnetbsd /bin/sh /test/smoke.sh
+  netbsd4wsl /bin/sh /test/smoke.sh
 ```
 
 `vmctl` needs to mount to share the drives, sshfs needs `/dev/fuse` to

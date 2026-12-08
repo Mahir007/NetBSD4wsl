@@ -41,7 +41,7 @@ sets() {
 	chroot "$T" certctl rehash
 
 	# pkgin, which NetBSD's installer offers too. It takes packages for the
-	# NetBSD version `uname -r` shows, that of the kernel wsNetBSD boots.
+	# NetBSD version `uname -r` shows, that of the kernel NetBSD4wsl boots.
 	echo "installing pkgin"
 	rm -rf "$T/tmp/packages"
 	cp -R "$H/packages" "$T/tmp/packages"
@@ -52,7 +52,7 @@ sets() {
 https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$arch/$osrelease/All
 EOF
 
-	# mount_9p with wsNetBSD's patch, built with the compiler and libraries
+	# mount_9p with NetBSD4wsl's patch, built with the compiler and libraries
 	# from the sets, and the defines NetBSD's makefiles give it.
 	echo "building mount_9p"
 	rm -rf "$T/tmp/mount_9p"
@@ -65,14 +65,14 @@ EOF
 }
 
 guest() {
-	# wsNetBSD's own files, from guest/ in the repository. The first boot
+	# NetBSD4wsl's own files, from guest/ in the repository. The first boot
 	# after an upgrade installs the new release's guest.tar the same way,
 	# removes what this list has and the new one lacks, and runs setup again.
 	tar -xpf "$H/guest.tar" -C "$T"
-	mkdir -p "$T/var/db/wsnetbsd"
-	tar -tf "$H/guest.tar" | LC_ALL=C sort > "$T/var/db/wsnetbsd/files"
-	cp "$H/guest.id" "$T/var/db/wsnetbsd/guest"
-	chroot "$T" /bin/sh /usr/libexec/wsnetbsd/setup
+	mkdir -p "$T/var/db/netbsd4wsl"
+	tar -tf "$H/guest.tar" | LC_ALL=C sort > "$T/var/db/netbsd4wsl/files"
+	cp "$H/guest.id" "$T/var/db/netbsd4wsl/guest"
+	chroot "$T" /bin/sh /usr/libexec/netbsd4wsl/setup
 
 	# Not in setup: upgrades leave home directories alone. New users copy
 	# these from /etc/skel.

@@ -1,25 +1,26 @@
 #!/bin/sh
 # upgrade FILE: replaces the Alpine layer with the one in FILE, a release's
-# .wsl or .zip. Keeps NetBSD's disk and keys in /var/lib/wsnetbsd, the users,
-# and /etc/wsnetbsd.conf. NetBSD's own files come from the new release at its
-# next boot. Run as root in the Alpine layer while no NetBSD session is open.
+# .wsl or .zip. Keeps NetBSD's disk and keys in /var/lib/netbsd4wsl, the
+# users, and /etc/netbsd4wsl.conf. NetBSD's own files come from the new
+# release at its next boot. Run as root in the Alpine layer while no NetBSD
+# session is open.
 #
 # The installed copy checks FILE and hands over to FILE's own upgrade, so each
 # release decides how it is installed. That copy runs from a temporary
-# directory, with WSNETBSD_UPGRADE_TMP naming it, and so reads nothing from
+# directory, with NETBSD4WSL_UPGRADE_TMP naming it, and so reads nothing from
 # the installed scripts.
 set -eu
 
-RUN=/run/wsnetbsd
+RUN=/run/netbsd4wsl
 SESSIONS=$RUN/sessions
 FAILED=$RUN/failed
-LIB=/usr/lib/wsnetbsd
+LIB=/usr/lib/netbsd4wsl
 # The version being installed, while it is. vmctl does not start NetBSD
 # while this exists, since the Alpine layer is then part old, part new.
-UNFINISHED=/var/lib/wsnetbsd/upgrading
+UNFINISHED=/var/lib/netbsd4wsl/upgrading
 # Left as they are: NetBSD's disk and keys, the files WSL writes, and mount
 # points. Paths in the archive, which have no leading slash.
-KEEP="var/lib/wsnetbsd etc/hosts etc/hostname etc/resolv.conf dev mnt proc run sys tmp"
+KEEP="var/lib/netbsd4wsl etc/hosts etc/hostname etc/resolv.conf dev mnt proc run sys tmp"
 # Merged instead: the release's have the system's accounts, the installed
 # ones also the users adduser made.
 ACCOUNTS="etc/passwd etc/shadow etc/group"
@@ -27,7 +28,7 @@ ACCOUNTS="etc/passwd etc/shadow etc/group"
 # them itself: busybox tar removes each old symlink to an absolute path when
 # it reaches it and makes the new one only at the end, and /bin/sh and
 # busybox's other commands are such symlinks.
-LINKS=usr/lib/wsnetbsd/links
+LINKS=usr/lib/netbsd4wsl/links
 
 die() { echo "upgrade: $*" >&2; exit 1; }
 
@@ -37,34 +38,34 @@ file=$1
 # Also takes a Windows path.
 [ -f "$file" ] || file=$(wslpath -u "$file" 2>/dev/null) || die "$1 does not exist"
 # While NetBSD runs, vmctl mounts each Windows drive a second time, under
-# /var/lib/wsnetbsd/drives, and wslpath names that mount. It goes away when
+# /var/lib/netbsd4wsl/drives, and wslpath names that mount. It goes away when
 # the upgrade stops NetBSD.
-case $file in /var/lib/wsnetbsd/drives/*) file=/mnt/${file#/var/lib/wsnetbsd/drives/} ;; esac
+case $file in /var/lib/netbsd4wsl/drives/*) file=/mnt/${file#/var/lib/netbsd4wsl/drives/} ;; esac
 [ -f "$file" ] || die "$1 does not exist"
 case $file in
 *.zip) archive() { unzip -p "$file" rootfs.tar.gz; } ;;
 *) archive() { cat "$file"; } ;;
 esac
 
-if [ -z "${WSNETBSD_UPGRADE_TMP:-}" ]; then
+if [ -z "${NETBSD4WSL_UPGRADE_TMP:-}" ]; then
 	tmp=$(mktemp -d)
 	trap 'rm -rf "$tmp"' EXIT
 	# Reading the whole archive checks it, so a damaged download stops here.
 	echo "Checking $1."
 	# The release's lists and accounts come out too. The kernel and QEMU are
-	# usr/lib/wsnetbsd's only large files.
+	# usr/lib/netbsd4wsl's only large files.
 	# shellcheck disable=SC2086 # one argument per file
-	archive | tar -xzf - -C "$tmp" --exclude usr/lib/wsnetbsd/kernel \
-		--exclude usr/lib/wsnetbsd/qemu-system-x86_64 \
-		usr/libexec/wsnetbsd/upgrade usr/lib/wsnetbsd $ACCOUNTS 2>/dev/null ||
-		die "$1 is damaged or not a wsNetBSD release"
-	export WSNETBSD_UPGRADE_TMP="$tmp"
-	exec sh "$tmp/usr/libexec/wsnetbsd/upgrade" "$file"
+	archive | tar -xzf - -C "$tmp" --exclude usr/lib/netbsd4wsl/kernel \
+		--exclude usr/lib/netbsd4wsl/qemu-system-x86_64 \
+		usr/libexec/netbsd4wsl/upgrade usr/lib/netbsd4wsl $ACCOUNTS 2>/dev/null ||
+		die "$1 is damaged or not a NetBSD4wsl release"
+	export NETBSD4WSL_UPGRADE_TMP="$tmp"
+	exec sh "$tmp/usr/libexec/netbsd4wsl/upgrade" "$file"
 fi
-tmp=$WSNETBSD_UPGRADE_TMP
+tmp=$NETBSD4WSL_UPGRADE_TMP
 trap 'rm -rf "$tmp"' EXIT
 from=$(cat "$LIB/version")
-to=$(cat "$tmp/usr/lib/wsnetbsd/version")
+to=$(cat "$tmp/usr/lib/netbsd4wsl/version")
 
 for s in "$SESSIONS"/*; do
 	[ -e "$s" ] || continue
@@ -80,7 +81,7 @@ fi
 
 # A closed window or Ctrl-C no longer stops it halfway.
 trap '' HUP INT TERM
-echo "Upgrading wsNetBSD from $from to $to."
+echo "Upgrading NetBSD4wsl from $from to $to."
 
 # Holding the monitor's lock keeps another monitor from starting until the
 # new release starts its own.
@@ -97,9 +98,9 @@ if ! flock -n 9; then
 		sleep 0.1
 	done
 fi
-/usr/libexec/wsnetbsd/vmctl stop
+/usr/libexec/netbsd4wsl/vmctl stop
 # Logins fail at once until the new monitor starts, with this as the reason.
-echo "wsnetbsd: upgrading to $to" >> "$RUN/monitor.log"
+echo "netbsd4wsl: upgrading to $to" >> "$RUN/monitor.log"
 : > "$FAILED"
 
 cp "$LIB/files" "$tmp/files.old" 2>/dev/null || : > "$tmp/files.old"
@@ -119,9 +120,9 @@ archive | tar -xzf - -C / -X "$tmp/links.exclude" "$@" ||
 # have. WSL can stop the distribution at any moment, so each file is replaced
 # whole, keeping its owner and mode.
 for f in $ACCOUNTS; do
-	cp -p "/$f" "/$f.wsnetbsd"
-	awk -F: 'NR == FNR { have[$1] = 1; print; next } !($1 in have)' "$tmp/$f" "/$f" > "/$f.wsnetbsd"
-	mv -f "/$f.wsnetbsd" "/$f"
+	cp -p "/$f" "/$f.netbsd4wsl"
+	awk -F: 'NR == FNR { have[$1] = 1; print; next } !($1 in have)' "$tmp/$f" "/$f" > "/$f.netbsd4wsl"
+	mv -f "/$f.netbsd4wsl" "/$f"
 done
 
 # Each symlink that changed is made beside its path and renamed over it, so
@@ -132,8 +133,8 @@ while IFS=$tab read -r path target; do
 		case $path in "$k" | "$k"/*) continue 2 ;; esac
 	done
 	[ "$(readlink "/$path")" != "$target" ] || continue
-	if ! { ln -sfn "$target" "/$path.wsnetbsd" && mv -fT "/$path.wsnetbsd" "/$path"; }; then
-		rm -f "/$path.wsnetbsd"
+	if ! { ln -sfn "$target" "/$path.netbsd4wsl" && mv -fT "/$path.netbsd4wsl" "/$path"; }; then
+		rm -f "/$path.netbsd4wsl"
 		echo "upgrade: could not make /$path a link to $target" >&2
 	fi
 done < "$tmp/$LINKS"
@@ -159,7 +160,7 @@ trap - HUP INT TERM
 # A login from now on waits for the new monitor, which can take a moment to
 # start, instead of failing at once.
 rm -f "$FAILED"
-/usr/libexec/wsnetbsd/vmctl boot
+/usr/libexec/netbsd4wsl/vmctl boot
 
 echo "Done."
 if [ "$guest_old" != "$(sha256sum "$LIB/guest.tar" | cut -d' ' -f1)" ]; then

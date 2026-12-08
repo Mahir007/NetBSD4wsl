@@ -1,11 +1,11 @@
 name: Bug report
-description: Something in wsNetBSD doesn't work
+description: Something in NetBSD4wsl doesn't work
 body:
   - type: input
     id: version
     attributes:
-      label: wsNetBSD version
-      description: "What `wsl -d NetBSD -e cat /usr/lib/wsnetbsd/version` prints."
+      label: NetBSD4wsl version
+      description: "What `wsl -d NetBSD -e cat /usr/lib/netbsd4wsl/version` prints."
     validations:
       required: true
   - type: textarea
@@ -31,7 +31,7 @@ body:
         If NetBSD did not start or logins fail, what these print:
 
         ```
-        wsl -d NetBSD -e cat /run/wsnetbsd/monitor.log /run/wsnetbsd/qemu.log
-        wsl -d NetBSD -e tail -n 50 /run/wsnetbsd/console.log
+        wsl -d NetBSD -e cat /run/netbsd4wsl/monitor.log /run/netbsd4wsl/qemu.log
+        wsl -d NetBSD -e tail -n 50 /run/netbsd4wsl/console.log
         ```
       render: text

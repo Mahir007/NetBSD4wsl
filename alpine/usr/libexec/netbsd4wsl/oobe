@@ -7,7 +7,7 @@
 # with 0, so exiting with 0 and no user would leave the distribution with a
 # default user that does not exist.
 # shellcheck source=common
-. /usr/libexec/wsnetbsd/common
+. /usr/libexec/netbsd4wsl/common
 
 [ -e "$STATE/oobe-done" ] && exit 0
 
@@ -31,7 +31,7 @@ while :; do
 		echo "$name is one of NetBSD's or Alpine's own accounts. Choose another name."
 		continue
 	fi
-	/usr/libexec/wsnetbsd/adduser "$name" >/dev/null && break
+	/usr/libexec/netbsd4wsl/adduser "$name" >/dev/null && break
 done
 
 # Setting the default user makes WSL stop the distro at once, so the

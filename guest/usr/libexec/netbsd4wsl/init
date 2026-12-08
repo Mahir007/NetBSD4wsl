@@ -5,25 +5,25 @@
 # holds the users' public keys, the host name, the time zone and links to
 # Windows programs. /mnt holds the Windows drives.
 
-# mount_share DEVICE DIR: mounts a share with wsNetBSD's mount_9p, which shows
-# each file's owner, or with NetBSD's, which shows every file as root's, if
-# wsNetBSD's does not run.
+# mount_share DEVICE DIR: mounts a share with NetBSD4wsl's mount_9p, which
+# shows each file's owner, or with NetBSD's, which shows every file as
+# root's, if NetBSD4wsl's does not run.
 mount_share() {
-	/usr/libexec/wsnetbsd/mount_9p -cu "$1" "$2" && return
-	echo "wsnetbsd: mounting $2 with NetBSD's mount_9p"
+	/usr/libexec/netbsd4wsl/mount_9p -cu "$1" "$2" && return
+	echo "netbsd4wsl: mounting $2 with NetBSD's mount_9p"
 	/usr/sbin/mount_9p -cu "$1" "$2"
 }
 mount_share /dev/vio9p0 /.wsl || exit 1
-mount_share /dev/vio9p1 /mnt || echo "wsnetbsd: could not mount /mnt"
+mount_share /dev/vio9p1 /mnt || echo "netbsd4wsl: could not mount /mnt"
 [ -s /.wsl/hostname ] && hostname "$(cat /.wsl/hostname)"
-[ -s /.wsl/timezone ] && /usr/libexec/wsnetbsd/timezone "$(cat /.wsl/timezone)"
+[ -s /.wsl/timezone ] && /usr/libexec/netbsd4wsl/timezone "$(cat /.wsl/timezone)"
 
 # Swap on the empty disk the Alpine layer adds at each boot when WSL has
 # swap. A wedge of type swap needs no disklabel.
 if sysctl -n hw.disknames | grep -qw ld1; then
 	blocks=$(dkctl ld1 getgeometry | awk '{ print $5 }')
 	wedge=$(dkctl ld1 addwedge swap 0 "$blocks" swap) && swapctl -a "/dev/${wedge%% *}" ||
-		echo "wsnetbsd: could not swap to ld1"
+		echo "netbsd4wsl: could not swap to ld1"
 fi
 
 # The Alpine layer accepts the key from the first console line with the id it
@@ -33,7 +33,7 @@ key=/etc/ssh/ssh_host_ed25519_key
 [ -f $key ] || ssh-keygen -q -t ed25519 -N '' -f $key
 id=$(cat /.wsl/boot-id 2>/dev/null)
 case $id in
-'' | *[!0-9a-f]*) echo "wsnetbsd: no boot id in /.wsl" ;;
-*) echo "wsnetbsd-host-key $id $(ssh-keygen -y -f $key | cut -d ' ' -f 1,2)" > /dev/console ;;
+'' | *[!0-9a-f]*) echo "netbsd4wsl: no boot id in /.wsl" ;;
+*) echo "netbsd4wsl-host-key $id $(ssh-keygen -y -f $key | cut -d ' ' -f 1,2)" > /dev/console ;;
 esac
 exit 0

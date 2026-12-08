@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# PROVIDE: wsnetbsd
+# PROVIDE: netbsd4wsl
 # REQUIRE: mountcritlocal NETWORKING
 # BEFORE:  LOGIN
 # KEYWORD: shutdown
@@ -11,26 +11,26 @@
 
 $_rc_subr_loaded . /etc/rc.subr
 
-name="wsnetbsd"
+name="netbsd4wsl"
 rcvar=$name
-start_cmd="wsnetbsd_start"
-stop_cmd="wsnetbsd_stop"
-pidfile="/var/run/wsnetbsd-watch.pid"
+start_cmd="netbsd4wsl_start"
+stop_cmd="netbsd4wsl_stop"
+pidfile="/var/run/netbsd4wsl-watch.pid"
 # Present from boot until a clean stop. rc.conf runs a full file system
 # check at boot if it is still there.
-running=/var/db/wsnetbsd.running
+running=/var/db/netbsd4wsl.running
 
-wsnetbsd_start()
+netbsd4wsl_start()
 {
 	: > "$running"
-	/usr/libexec/wsnetbsd/init || return 1
-	/usr/libexec/wsnetbsd/watch </dev/null >/dev/null 2>&1 &
+	/usr/libexec/netbsd4wsl/init || return 1
+	/usr/libexec/netbsd4wsl/watch </dev/null >/dev/null 2>&1 &
 	echo $! > "$pidfile"
 }
 
 free_kb() { df -k / | awk 'NR == 2 { print $4 }'; }
 
-wsnetbsd_stop()
+netbsd4wsl_stop()
 {
 	[ -f "$pidfile" ] && kill "$(cat "$pidfile")" 2>/dev/null
 	rm -f "$pidfile"

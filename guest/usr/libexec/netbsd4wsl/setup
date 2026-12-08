@@ -1,18 +1,18 @@
 #!/bin/sh
-# Writes wsNetBSD's settings into NetBSD's configuration files. The image build
-# runs this, and so does the first boot after an upgrade. Each file gets the
-# settings between two marks, which a later run replaces, so the rest of the
-# file stays as the user left it.
+# Writes NetBSD4wsl's settings into NetBSD's configuration files. The image
+# build runs this, and so does the first boot after an upgrade. Each file gets
+# the settings between two marks, which a later run replaces, so the rest of
+# the file stays as the user left it.
 set -eu
 
-MARK_BEGIN="# Begin wsNetBSD's settings. An upgrade replaces the lines up to the end mark."
-MARK_END="# End wsNetBSD's settings."
+MARK_BEGIN="# Begin NetBSD4wsl's settings. An upgrade replaces the lines up to the end mark."
+MARK_END="# End NetBSD4wsl's settings."
 
 # block FILE first|last: replaces the lines between FILE's marks with stdin,
 # or adds them at the start or the end of FILE.
 block() {
 	[ -f "$1" ] || : > "$1"
-	new=$1.wsnetbsd
+	new=$1.netbsd4wsl
 	cp -p "$1" "$new"
 	lines=$(cat)
 	if grep -qxF "$MARK_BEGIN" "$1"; then
@@ -55,7 +55,7 @@ dhcpcd=NO
 ifconfig_vioif0="inet 10.0.2.15 netmask 255.255.255.0"
 defaultroute=10.0.2.2
 sshd=YES
-wsnetbsd=YES
+netbsd4wsl=YES
 postfix=NO
 inetd=NO
 fccache=NO
@@ -66,10 +66,10 @@ wscons=NO
 update_motd=NO
 no_swap=YES
 
-# /etc/rc.d/wsnetbsd removes this at a clean stop. If NetBSD stopped
+# /etc/rc.d/netbsd4wsl removes this at a clean stop. If NetBSD stopped
 # without warning, or while freeing deleted files, the journal keeps the file
 # system consistent but can leak those blocks. A full check finds them.
-if [ -e /var/db/wsnetbsd.running ]; then fsck_flags="-f -p"; fi
+if [ -e /var/db/netbsd4wsl.running ]; then fsck_flags="-f -p"; fi
 EOF
 
 # /.wsl/bin holds links to Windows programs and goes last, as in WSL.

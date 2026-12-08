@@ -1,4 +1,4 @@
-# wsNetBSD
+# NetBSD4wsl
 
 NetBSD 11.1 as a WSL distribution. `wsl -d NetBSD` opens a NetBSD shell, and
 commands, pipes, exit codes and the working directory pass through as they do
@@ -92,7 +92,7 @@ within a second or two, including ports open only on `127.0.0.1` or `::1`. A
 port that another WSL distribution is using is forwarded once it is free.
 
 NetBSD's ssh server is also on Windows `localhost:22022`, or the next free
-port, because wsNetBSD logs in through it. It accepts only keys: wsNetBSD's
+port, because NetBSD4wsl logs in through it. It accepts only keys: NetBSD4wsl's
 own and those in `~/.ssh/authorized_keys`.
 
 ### Graphical programs
@@ -150,7 +150,7 @@ Windows computer name, and the time zone follows Windows'.
 Each NetBSD user needs a matching account in the Alpine layer. To add one:
 
 ```
-wsl -d NetBSD -u root -e /usr/libexec/wsnetbsd/adduser NAME
+wsl -d NetBSD -u root -e /usr/libexec/netbsd4wsl/adduser NAME
 ```
 
 An existing NetBSD account keeps its uid. Then `wsl -d NetBSD -u NAME`.
@@ -162,7 +162,7 @@ not start NetBSD.
 
 ### Settings
 
-`/etc/wsnetbsd.conf` in the Alpine layer can set these:
+`/etc/netbsd4wsl.conf` in the Alpine layer can set these:
 
 | Setting | Default | |
 |---|---|---|
@@ -174,7 +174,7 @@ not start NetBSD.
 For example:
 
 ```
-wsl -d NetBSD -u root -e sh -c 'echo MAX_MEMORY_MIB=4096 >> /etc/wsnetbsd.conf'
+wsl -d NetBSD -u root -e sh -c 'echo MAX_MEMORY_MIB=4096 >> /etc/netbsd4wsl.conf'
 ```
 
 They apply the next time the distribution starts. WSL stops the distribution
@@ -207,7 +207,7 @@ does not shrink when you delete files in NetBSD, which reuses the space. To
 give that space back:
 
 ```
-wsl -d NetBSD -u root -e /usr/libexec/wsnetbsd/compact
+wsl -d NetBSD -u root -e /usr/libexec/netbsd4wsl/compact
 ```
 
 It fills NetBSD's free space with zeros, which QEMU leaves out of the file.
@@ -218,33 +218,33 @@ the distribution's virtual disk is sparse:
 
 ## Upgrading
 
-`wsl -d NetBSD -e cat /usr/lib/wsnetbsd/version` shows the installed
+`wsl -d NetBSD -e cat /usr/lib/netbsd4wsl/version` shows the installed
 release, as does `NetBSD.exe --version` for a `.zip` install.
 
 Download the new release's `.wsl` or `.zip` and close every NetBSD window. In
 the folder with the download, run:
 
 ```
-wsl -d NetBSD -u root -e /usr/libexec/wsnetbsd/upgrade NetBSD-VERSION.wsl
+wsl -d NetBSD -u root -e /usr/libexec/netbsd4wsl/upgrade NetBSD-VERSION.wsl
 ```
 
 The upgrade replaces the Alpine layer, which holds QEMU and NetBSD's kernel.
-It keeps NetBSD's disk, the users and `/etc/wsnetbsd.conf`. Changes to the
+It keeps NetBSD's disk, the users and `/etc/netbsd4wsl.conf`. Changes to the
 release's own files in the Alpine layer are lost, and packages added there
 with apk need adding again. If the upgrade stops before it says `Done.`,
 for example because Windows restarted, NetBSD doesn't start until you run
 it again.
 
-If the release changes wsNetBSD's files in NetBSD, NetBSD installs them the
+If the release changes NetBSD4wsl's files in NetBSD, NetBSD installs them the
 next time it starts, then restarts with them, which adds a few seconds. They
-are `/etc/rc.d/wsnetbsd`, `/usr/libexec/wsnetbsd`, `winexec` and `wslpath` in
-`/usr/local/bin`, and the lines from `# Begin wsNetBSD's settings` to
-`# End wsNetBSD's settings` in `/etc/rc.conf`, `/etc/fstab`,
+are `/etc/rc.d/netbsd4wsl`, `/usr/libexec/netbsd4wsl`, `winexec` and `wslpath` in
+`/usr/local/bin`, and the lines from `# Begin NetBSD4wsl's settings` to
+`# End NetBSD4wsl's settings` in `/etc/rc.conf`, `/etc/fstab`,
 `/etc/resolv.conf`, `/etc/sysctl.conf` and `/etc/ssh/sshd_config`. To change
 one of those settings in `rc.conf` or `sysctl.conf`, set it again after the
 end line. In `sshd_config`, set it before the begin line, since sshd takes
 the first value it reads. Lines you add to `fstab` and `resolv.conf` are
-kept, but wsNetBSD's stay in effect alongside them.
+kept, but NetBSD4wsl's stay in effect alongside them.
 
 ### Updating Alpine
 
@@ -255,7 +255,7 @@ waiting for a release:
 wsl -d NetBSD -u root -e apk -U upgrade
 ```
 
-QEMU, NetBSD's kernel and wsNetBSD's own files come only with a release.
+QEMU, NetBSD's kernel and NetBSD4wsl's own files come only with a release.
 
 ### Updating NetBSD
 
@@ -279,17 +279,17 @@ If a download stops moving, press Ctrl-C and run the same command again. It
 carries on where it stopped.
 
 At the end, etcupdate installs the new version of each file in `/etc` that
-nobody has changed. Of the files you or wsNetBSD changed, it asks about those
+nobody has changed. Of the files you or NetBSD4wsl changed, it asks about those
 the new version changes too: `d` keeps yours, `i` installs the new version
 and `m` merges the two. Keep yours for `/etc/master.passwd` and `/etc/group`,
 which hold your users. If you install the new version of a file with
-wsNetBSD's settings in it, run `/usr/libexec/wsnetbsd/setup` to put them
+NetBSD4wsl's settings in it, run `/usr/libexec/netbsd4wsl/setup` to put them
 back.
 
 ## Backing up
 
 Close every NetBSD window and wait until NetBSD has halted, which
-`wsl -d NetBSD -u root -e /usr/libexec/wsnetbsd/vmctl status` shows as
+`wsl -d NetBSD -u root -e /usr/libexec/netbsd4wsl/vmctl status` shows as
 `stopped`. Then:
 
 ```
@@ -323,9 +323,9 @@ The message shows the last lines of the log. The full logs are in the Alpine
 layer:
 
 ```
-wsl -d NetBSD -e cat /run/wsnetbsd/monitor.log
-wsl -d NetBSD -e cat /run/wsnetbsd/qemu.log
-wsl -d NetBSD -e cat /run/wsnetbsd/console.log
+wsl -d NetBSD -e cat /run/netbsd4wsl/monitor.log
+wsl -d NetBSD -e cat /run/netbsd4wsl/qemu.log
+wsl -d NetBSD -e cat /run/netbsd4wsl/console.log
 ```
 
 If `wsl -d NetBSD -e ls -l /dev/kvm` finds no `/dev/kvm`, WSL has no nested
@@ -340,7 +340,7 @@ nestedVirtualization=true
 Then run `wsl --shutdown` and start NetBSD again.
 
 If the log says `this CPU lacks avx2` or other instructions, the CPU is older
-than the [requirements](#requirements) allow, and wsNetBSD can't run on it.
+than the [requirements](#requirements) allow, and NetBSD4wsl can't run on it.
 
 ### NetBSD boots but logins fail
 
@@ -350,7 +350,7 @@ system check, use NetBSD's serial console. It has a login prompt, and root
 has no password there either:
 
 ```
-wsl -d NetBSD -u root -e /usr/libexec/wsnetbsd/console
+wsl -d NetBSD -u root -e /usr/libexec/netbsd4wsl/console
 ```
 
 Ctrl-] detaches and leaves you logged in. Only one console can be attached at

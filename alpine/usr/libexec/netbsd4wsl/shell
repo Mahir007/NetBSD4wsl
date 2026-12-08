@@ -4,7 +4,7 @@
 # `wsl -d NetBSD -e /bin/sh` bypasses it and reaches Alpine.
 
 # shellcheck source=common
-. /usr/libexec/wsnetbsd/common
+. /usr/libexec/netbsd4wsl/common
 
 command=
 has_command=0
@@ -17,8 +17,8 @@ while [ $# -gt 0 ]; do
 done
 
 # sshd runs the guest's calls into Alpine through this shell too.
-if [ -n "${SSH_CONNECTION:-}" ] && [ "$command" = /usr/libexec/wsnetbsd/hostcall ]; then
-	exec /usr/libexec/wsnetbsd/hostcall
+if [ -n "${SSH_CONNECTION:-}" ] && [ "$command" = /usr/libexec/netbsd4wsl/hostcall ]; then
+	exec /usr/libexec/netbsd4wsl/hostcall
 fi
 
 # Survive Ctrl-C and a closed terminal long enough to deregister the session.
@@ -29,12 +29,12 @@ session_begin || exit 1
 
 user=$(id -un)
 if [ "$user" = root ] && [ "$has_command" = 0 ] && [ ! -e "$STATE/oobe-done" ] && [ -t 0 ]; then
-	/usr/libexec/wsnetbsd/oobe && user=$(cat "$STATE/oobe-done")
+	/usr/libexec/netbsd4wsl/oobe && user=$(cat "$STATE/oobe-done")
 	[ -n "$user" ] || user=root
 fi
 if [ ! -r "$KEYS/$user" ]; then
-	echo "wsnetbsd: $user has no NetBSD account. As root, run: /usr/libexec/wsnetbsd/adduser $user" >&2
-	echo "(wsl -d ${WSL_DISTRO_NAME:-NetBSD} -u root -e /usr/libexec/wsnetbsd/adduser $user)" >&2
+	echo "netbsd4wsl: $user has no NetBSD account. As root, run: /usr/libexec/netbsd4wsl/adduser $user" >&2
+	echo "(wsl -d ${WSL_DISTRO_NAME:-NetBSD} -u root -e /usr/libexec/netbsd4wsl/adduser $user)" >&2
 	session_end
 	exit 1
 fi

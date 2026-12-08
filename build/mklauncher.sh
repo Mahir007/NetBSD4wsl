@@ -21,13 +21,13 @@ cd "$SRC/src"
 log "building $DISTRO_NAME.exe ($PROFILE)"
 # Task Manager lists the process by its description.
 go run "github.com/josephspurrier/goversioninfo/cmd/goversioninfo@$GOVERSIONINFO_VERSION" \
-	-64 -icon "$ROOT/alpine/usr/lib/wsnetbsd/netbsd.ico" \
+	-64 -icon "$ROOT/alpine/usr/lib/netbsd4wsl/netbsd.ico" \
 	-description "$DISTRO_NAME" -original-name "$DISTRO_NAME.exe" \
 	-o resource.syso versioninfo.json
 
 # `NetBSD.exe --version` prints this project's version.
 v=github.com/yuk7/wsldl/version
-ldflags="-buildid= -X $v.project=wsNetBSD -X $v.version=$(build_version) -X $v.url=$PROJECT_URL"
+ldflags="-buildid= -X $v.project=NetBSD4wsl -X $v.version=$(build_version) -X $v.url=$PROJECT_URL"
 case $PROFILE in
 fast) set -- '-gcflags=all=-N -l' ;;
 release)
