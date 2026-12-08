@@ -332,7 +332,10 @@ any login.
 `guest/usr/libexec/netbsd4wsl/setup` writes NetBSD4wsl's settings into
 NetBSD's configuration files between marks, and replaces them on each run. A
 change to NetBSD that is not a file in `guest/` belongs in `setup`, or
-existing installs never get it.
+existing installs never get it. Defaults the user owns afterwards are the
+exception, such as pkgin's repository, `/etc/mk.conf` and the PATH lines in
+`.profile`. `provision.sh` writes them once, for new installs, and upgrades
+leave them alone.
 
 ## Patches
 

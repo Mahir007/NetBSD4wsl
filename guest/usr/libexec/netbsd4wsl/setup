@@ -94,5 +94,14 @@ vfs.sync.dirdelay=4
 vfs.sync.metadelay=3
 EOF
 
+# pkg_add's packages: pkgin's, for the NetBSD version `uname -r` shows.
+# pkg_install doesn't expand variables, so the version is written out, and
+# the setup after an upgrade to a new version changes it. pkg_install joins a
+# second PKG_PATH line to this one rather than taking it instead.
+block /etc/pkg_install.conf last <<EOF
+# PKG_PATH in the environment overrides this.
+PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -d . -f 1,2 | cut -d _ -f 1)/All
+EOF
+
 # Mount points for /etc/fstab and for the shares init mounts.
 mkdir -p /kern /proc /mnt /.wsl

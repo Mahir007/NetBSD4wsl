@@ -195,6 +195,12 @@ check "has pkgin" pkgin "$($shell -c 'pkgin -v' | cut -d ' ' -f 1)"
 check "takes packages for the running NetBSD version" \
 	'https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$arch/$osrelease/All' \
 	"$($shell -c 'grep -v "^#" /usr/pkg/etc/pkgin/repositories.conf')"
+check "points pkg_add at the same packages" \
+	"https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/$($shell -c 'uname -r')/All" \
+	"$($shell -c 'pkg_admin config-var PKG_PATH')"
+# pkgsrc reads /etc/mk.conf through bsd.own.mk.
+check "sets CLEANDEPENDS for pkgsrc" yes \
+	"$($shell -c 'make -f /usr/share/mk/bsd.own.mk -V CLEANDEPENDS')"
 
 # etcupdate, which sysupgrade runs with -a, installs a new version of a stock
 # file without asking when the file's md5 line matches the one kept in

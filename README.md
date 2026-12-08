@@ -59,11 +59,15 @@ apply it.
 ### Packages
 
 pkgin installs pkgsrc's binary packages for the NetBSD version `uname -r`
-shows. As root:
+shows, from cdn.netbsd.org. As root:
 
 ```
 pkgin install git
 ```
+
+pkg_add takes packages from the same place, through `PKG_PATH` in
+`/etc/pkg_install.conf`. For builds from pkgsrc's source, `/etc/mk.conf` sets
+`CLEANDEPENDS=yes`, so `make clean` cleans the dependencies too.
 
 ### Windows drives
 
@@ -250,12 +254,13 @@ next time it starts, then restarts with them, which adds a few seconds. They
 are `/etc/rc.d/netbsd4wsl`, `/usr/libexec/netbsd4wsl`, `winexec` and
 `wslpath` in `/usr/local/bin`, and the lines from
 `# Begin NetBSD4wsl's settings` to `# End NetBSD4wsl's settings` in
-`/etc/rc.conf`, `/etc/fstab`, `/etc/resolv.conf`, `/etc/sysctl.conf` and
-`/etc/ssh/sshd_config`. To change one of those settings in `rc.conf` or
-`sysctl.conf`, set it again after the end line. In `sshd_config`, set it
-before the begin line, since sshd takes the first value it reads. Lines you
-add to `fstab` and `resolv.conf` are kept, but NetBSD4wsl's stay in effect
-alongside them.
+`/etc/rc.conf`, `/etc/fstab`, `/etc/resolv.conf`, `/etc/sysctl.conf`,
+`/etc/pkg_install.conf` and `/etc/ssh/sshd_config`. To change one of those
+settings in `rc.conf` or `sysctl.conf`, set it again after the end line. In
+`sshd_config`, set it before the begin line, since sshd takes the first value
+it reads. For another `PKG_PATH`, set it in the environment, which pkg_add
+prefers to `pkg_install.conf`. Lines you add to `fstab` and `resolv.conf` are
+kept, but NetBSD4wsl's stay in effect alongside them.
 
 ### Updating Alpine
 

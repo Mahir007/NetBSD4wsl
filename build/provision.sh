@@ -51,6 +51,8 @@ sets() {
 # pkgsrc's binary packages for the NetBSD version `uname -r` shows.
 https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$arch/$osrelease/All
 EOF
+	# make clean in pkgsrc also cleans the package's dependencies.
+	echo CLEANDEPENDS=yes > "$T/etc/mk.conf"
 
 	# mount_9p with NetBSD4wsl's patch, built with the compiler and libraries
 	# from the sets, and the defines NetBSD's makefiles give it.
