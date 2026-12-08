@@ -141,11 +141,10 @@ also renders with llvmpipe:
 pkgin install MesaLib
 ```
 
-OpenCL runs on the CPU with PoCL, which brings LLVM and clang, about 220 MB.
-`opencl-headers` is for building OpenCL programs:
+OpenCL runs on the CPU with PoCL, which brings LLVM and clang, about 220 MB:
 
 ```
-pkgin install pocl opencl-headers
+pkgin install pocl
 ```
 
 ### Your files from Windows
