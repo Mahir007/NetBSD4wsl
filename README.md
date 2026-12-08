@@ -1,33 +1,44 @@
+<div align="center">
+
+<img src="docs/assets/logo.svg" width="112" alt="">
+
 # NetBSD4wsl
 
-NetBSD 11.1 as a WSL distribution. `wsl -d NetBSD` opens a NetBSD shell, and
-commands, pipes, exit codes and the working directory pass through as they do
-for Linux distributions.
+NetBSD 11.1 as a WSL distribution.
+
+[![CI](https://github.com/Mahir007/NetBSD4wsl/actions/workflows/ci.yml/badge.svg)](https://github.com/Mahir007/NetBSD4wsl/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![Platform: Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-informational)
+
+[![Get it for Windows](docs/assets/windows-badge.svg)](https://github.com/Mahir007/NetBSD4wsl/releases)
+
+</div>
+
+`wsl -d NetBSD` opens a NetBSD shell, and commands, pipes, exit codes and the
+working directory pass through as they do for Linux distributions.
 
 WSL can only run Linux, so the distribution is an Alpine Linux layer that boots
 NetBSD's MICROVM kernel under KVM and hands every session to it. NetBSD starts
 with the first session and halts a few seconds after the last one ends.
 
-## Requirements
+## Install
+
+Downloads are on the
+[releases page](https://github.com/Mahir007/NetBSD4wsl/releases). They need:
 
 - Windows 11 on an x64 CPU with AVX2 (x86-64-v3: Intel Core from Haswell on,
   AMD from Excavator on), with virtualization enabled in the firmware
 - WSL 2.4.4 or later (`wsl --update`)
 - Nested virtualization in WSL, which Windows 11 enables by default
 
-## Install
+Both downloads hold the same distribution:
 
-Download `NetBSD-VERSION.wsl` from the releases page and install it:
+| File | |
+|---|---|
+| `NetBSD-VERSION.wsl` | Install it with `wsl --install --from-file NetBSD-VERSION.wsl`. WSL asks for a user name for NetBSD on the first launch. |
+| `NetBSD-VERSION.zip` | Extract it where the distribution should live; its disk is stored in the same folder. Run `NetBSD.exe`. The first run installs the distribution, and the next one asks for the user name. |
 
-```
-wsl --install --from-file NetBSD-VERSION.wsl
-```
-
-WSL asks for a user name for NetBSD on the first launch.
-
-Or download `NetBSD-VERSION.zip` and extract it where the distribution
-should live; its disk is stored in the same folder. Run `NetBSD.exe`. The
-first run installs the distribution, and the next one asks for the user name.
+To build from source, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Quick start
 
@@ -92,8 +103,8 @@ within a second or two, including ports open only on `127.0.0.1` or `::1`. A
 port that another WSL distribution is using is forwarded once it is free.
 
 NetBSD's ssh server is also on Windows `localhost:22022`, or the next free
-port, because NetBSD4wsl logs in through it. It accepts only keys: NetBSD4wsl's
-own and those in `~/.ssh/authorized_keys`.
+port, because NetBSD4wsl logs in through it. It accepts only keys:
+NetBSD4wsl's own and those in `~/.ssh/authorized_keys`.
 
 ### Graphical programs
 
@@ -196,8 +207,7 @@ the memory stays taken from Windows until NetBSD halts. Lower
 Giving NetBSD more than half of WSL's CPUs makes it slower. With all of
 them, disk writes ran 3 times slower and a parallel build took 70% longer.
 
-Files on Windows drives read at about 30 MB/s the first time, because
-NetBSD's kernel reads them 16 KiB at a time and waits for each read. Later
+Files on Windows drives read at about 30 MB/s the first time, and later
 reads come from memory. NetBSD's own disk writes at about 130 MB/s.
 
 ### Disk
@@ -237,14 +247,15 @@ it again.
 
 If the release changes NetBSD4wsl's files in NetBSD, NetBSD installs them the
 next time it starts, then restarts with them, which adds a few seconds. They
-are `/etc/rc.d/netbsd4wsl`, `/usr/libexec/netbsd4wsl`, `winexec` and `wslpath` in
-`/usr/local/bin`, and the lines from `# Begin NetBSD4wsl's settings` to
-`# End NetBSD4wsl's settings` in `/etc/rc.conf`, `/etc/fstab`,
-`/etc/resolv.conf`, `/etc/sysctl.conf` and `/etc/ssh/sshd_config`. To change
-one of those settings in `rc.conf` or `sysctl.conf`, set it again after the
-end line. In `sshd_config`, set it before the begin line, since sshd takes
-the first value it reads. Lines you add to `fstab` and `resolv.conf` are
-kept, but NetBSD4wsl's stay in effect alongside them.
+are `/etc/rc.d/netbsd4wsl`, `/usr/libexec/netbsd4wsl`, `winexec` and
+`wslpath` in `/usr/local/bin`, and the lines from
+`# Begin NetBSD4wsl's settings` to `# End NetBSD4wsl's settings` in
+`/etc/rc.conf`, `/etc/fstab`, `/etc/resolv.conf`, `/etc/sysctl.conf` and
+`/etc/ssh/sshd_config`. To change one of those settings in `rc.conf` or
+`sysctl.conf`, set it again after the end line. In `sshd_config`, set it
+before the begin line, since sshd takes the first value it reads. Lines you
+add to `fstab` and `resolv.conf` are kept, but NetBSD4wsl's stay in effect
+alongside them.
 
 ### Updating Alpine
 
@@ -279,12 +290,12 @@ If a download stops moving, press Ctrl-C and run the same command again. It
 carries on where it stopped.
 
 At the end, etcupdate installs the new version of each file in `/etc` that
-nobody has changed. Of the files you or NetBSD4wsl changed, it asks about those
-the new version changes too: `d` keeps yours, `i` installs the new version
-and `m` merges the two. Keep yours for `/etc/master.passwd` and `/etc/group`,
-which hold your users. If you install the new version of a file with
-NetBSD4wsl's settings in it, run `/usr/libexec/netbsd4wsl/setup` to put them
-back.
+nobody has changed. Of the files you or NetBSD4wsl changed, it asks about
+those the new version changes too: `d` keeps yours, `i` installs the new
+version and `m` merges the two. Keep yours for `/etc/master.passwd` and
+`/etc/group`, which hold your users. If you install the new version of a file
+with NetBSD4wsl's settings in it, run `/usr/libexec/netbsd4wsl/setup` to put
+them back.
 
 ## Backing up
 
@@ -340,7 +351,7 @@ nestedVirtualization=true
 Then run `wsl --shutdown` and start NetBSD again.
 
 If the log says `this CPU lacks avx2` or other instructions, the CPU is older
-than the [requirements](#requirements) allow, and NetBSD4wsl can't run on it.
+than the [requirements](#install) allow, and NetBSD4wsl can't run on it.
 
 ### NetBSD boots but logins fail
 
@@ -385,6 +396,18 @@ PoCL starts threads, which on NetBSD works only in a program that loaded
 `libpthread` when it started. Link the program with `-pthread`, or run it with
 `LD_PRELOAD=/usr/lib/libpthread.so`.
 
+### Reporting a problem
+
+Open an issue with the
+[bug report form](https://github.com/Mahir007/NetBSD4wsl/issues/new?template=bug_report.yml).
+It asks for the installed release, the output of `wsl --version` and, if
+NetBSD did not start or logins fail, the logs above.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers building from source, the tests, how
+the distribution works inside, CI and releases.
+
 ## License
 
 The scripts in this repository are under the MIT license, in `LICENSE`. The
@@ -392,3 +415,6 @@ release also contains NetBSD, Alpine Linux, QEMU and wsldl, each under its own
 license. QEMU is under the GPL, version 2. Each release has the QEMU source
 it was built from, `qemu-VERSION.tar.xz`, and the release's source code has
 the patch in `build/qemu/` and the build options in `build/mkqemu.sh`.
+
+NetBSD® is a registered trademark of The NetBSD Foundation, Inc. NetBSD4wsl
+is not part of the NetBSD project.
