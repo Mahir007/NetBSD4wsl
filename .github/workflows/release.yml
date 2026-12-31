@@ -18,7 +18,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[1-9][0-9]*)?$' ||
+          echo "$TAG" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.[1-9][0-9]*)?$' ||
             { echo "::error::$TAG is not vX.Y.Z or vX.Y.Z-alpha.N, -beta.N or -rc.N"; exit 1; }
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
@@ -46,8 +46,9 @@ jobs:
         run: git fetch --force --tags origin
       - uses: actions/download-artifact@v8
         with:
-          name: release
+          pattern: release-*
           path: dist
+          merge-multiple: true
       - name: Write release notes
         env:
           TAG: ${{ github.ref_name }}
@@ -79,5 +80,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "release") | .id' |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name | startswith("release-")) | .id' |
             while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; done

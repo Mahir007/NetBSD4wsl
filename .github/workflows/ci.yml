@@ -26,7 +26,7 @@ on:
 
 concurrency:
   group: ci-${{ inputs.ref || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_call' && !startsWith(github.ref, 'refs/tags/') }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 permissions:
   contents: read
@@ -233,7 +233,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
-          name: release
+          name: release-windows
           path: |
             work/out/dist/*.zip
             work/out/dist/*.wsl
@@ -310,7 +310,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: actions/download-artifact@v8
         with:
-          name: release
+          name: release-windows
           path: dist
       # test/smoke.sh says what the options are for.
       - name: Smoke test
@@ -323,12 +323,13 @@ jobs:
 
   check:
     needs: build
+    # Not windows-2022, since NetBSD4wsl needs Windows 11.
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: release
+          name: release-windows
           path: dist
       - name: Check the archive
         shell: pwsh

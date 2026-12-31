@@ -116,7 +116,7 @@ install. Install the build under another name, next to your own NetBSD:
 wsl --install --from-file NetBSD-VERSION.wsl --name NetBSD-test --location C:\WSL\NetBSD-test
 ```
 
-`gh run download RUN -n release` fetches the archives a CI run built. To try
+`gh run download RUN -n release-windows` fetches the archives a CI run built. To try
 an upgrade, install the older build that way, close its windows, and upgrade
 it to the newer one:
 
@@ -411,7 +411,7 @@ or `LICENSE`:
 |---|---|
 | `lint` | shellcheck and actionlint |
 | `test` | `test/release-notes.sh` |
-| `build` | Builds the archives in an Alpine container and uploads them as the `release` artifact, kept for a day. A build with a version also gets QEMU's source tarball. |
+| `build` | Builds the archives in an Alpine container and uploads them as the `release-windows` artifact, kept for a day. A build with a version also gets QEMU's source tarball. |
 | `qemu-release` | On `main`, keeps a `release` build of QEMU cached for release candidates and releases |
 | `smoke` | Runs `test/smoke.sh` in the `.wsl`, imported as a container. GitHub's Windows runners can't run WSL 2. |
 | `check` | On Windows, checks the `.zip`'s contents, and that the rootfs and `NetBSD.exe --version` report the built version |
