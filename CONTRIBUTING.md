@@ -393,7 +393,7 @@ build stops and says to run `lock-apk.sh`.
 `build/pkgsrc.lock`. pkgsrc replaces the packages in that repository as it
 rebuilds them.
 
-`packages.yml` runs both on the first of each month. When the locks
+`packages.yml` runs both on the 1st and 15th of each month. When the locks
 change, it commits them to the `package-locks` branch, runs CI on that
 commit, and pushes it to `main` if CI passes. Its summary lists the new
 package builds. If CI fails, the commit stays on `package-locks` and `main`

@@ -2,13 +2,15 @@ name: Package updates
 
 # Alpine and pkgsrc ship their fixes, security fixes among them, as new
 # builds of their packages. The release only takes them when build/*.lock
-# changes, so this resolves the packages again each month. New locks are
+# changes, so this resolves the packages again twice a month. New locks are
 # committed to the package-locks branch, built and tested by CI there, and
 # then pushed to the branch this runs on. A push made with GITHUB_TOKEN doesn't start ci.yml,
 # so this calls it.
 on:
   schedule:
-    - cron: '23 5 1 * *'
+    # Not on the hour, when GitHub is most likely to delay or drop the run.
+    - cron: '7 10 1,15 * *'
+      timezone: Europe/London
   workflow_dispatch:
 
 # One run at a time, since every run uses the package-locks branch.
