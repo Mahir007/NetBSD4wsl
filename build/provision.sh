@@ -59,7 +59,8 @@ EOF
 	echo "building mount_9p"
 	rm -rf "$T/tmp/mount_9p"
 	cp -R "$H/mount_9p" "$T/tmp/mount_9p"
-	chroot "$T" sh -c "cd /tmp/mount_9p && cc $(cat "$H/mount_9p/cflags") -D_KERNTYPES -DINET6 \
+	chroot "$T" sh -c "cd /tmp/mount_9p && cc $(cat "$H/mount_9p/cflags") \
+		-ffile-prefix-map=/tmp/mount_9p=. -D_KERNTYPES -DINET6 \
 		-o mount_9p ninepuffs.c ninebuf.c nineproto.c fs.c node.c subr.c -lpuffs -lutil"
 	mkdir -p "$H/out"
 	cp "$T/tmp/mount_9p/mount_9p" "$H/out/"

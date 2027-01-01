@@ -40,7 +40,7 @@ cd "$SRC/out"
 	--enable-kvm --enable-slirp --enable-virtfs --enable-attr --enable-fdt=system \
 	--disable-tcg --disable-install-blobs --disable-docs --disable-tools \
 	--disable-guest-agent --enable-trace-backends=nop \
-	--extra-cflags="-march=x86-64-$CPU_LEVEL" "$@"
+	--extra-cflags="-march=x86-64-$CPU_LEVEL -ffile-prefix-map=$SRC=." "$@"
 
 log "compiling"
 ninja qemu-system-x86_64
