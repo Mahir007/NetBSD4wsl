@@ -38,6 +38,9 @@ Both downloads hold the same distribution:
 | `NetBSD-VERSION.wsl` | Install it with `wsl --install --from-file NetBSD-VERSION.wsl`. WSL asks for a user name for NetBSD on the first launch. |
 | `NetBSD-VERSION.zip` | Extract it where the distribution should live; its disk is stored in the same folder. Run `NetBSD.exe`. The first run installs the distribution, and the next one asks for the user name. |
 
+`NetBSD.exe` isn't signed, so SmartScreen warns about it. Choose More info,
+then Run anyway.
+
 To build from source, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Quick start
