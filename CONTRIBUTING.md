@@ -49,7 +49,7 @@ The archives are in `$WORK/out/dist`. These variables change the build:
 | Profile | QEMU | `NetBSD.exe` | `mount_9p` | `rootfs.tar.gz` |
 |---|---|---|---|---|
 | `fast`, the default | `-O0` with debug info, linked with mold | No optimisation, with debug info | `-O0` with debug info | `pigz -6` |
-| `release` | `-O3` with LTO and unused sections removed, stripped, packed with UPX | Stripped, packed with UPX | `-O3` with LTO and unused sections removed, stripped | `pigz -9` |
+| `release` | `-O3` with LTO and unused sections removed, stripped | Stripped | `-O3` with LTO and unused sections removed, stripped | `pigz -9` |
 
 All three build for x86-64-v3 CPUs, which have AVX2. CI builds development,
 alpha and beta versions with `fast`, and release candidates and releases with

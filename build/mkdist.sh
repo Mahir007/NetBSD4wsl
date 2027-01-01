@@ -43,7 +43,7 @@ sed -i 's|^\(root:[^:]*:0:0:[^:]*:[^:]*\):.*|\1:/usr/libexec/netbsd4wsl/shell|' 
 echo /usr/libexec/netbsd4wsl/shell >> "$R/etc/shells"
 
 install -m 755 "$OUT/qemu/qemu-system-x86_64" "$R/usr/lib/netbsd4wsl/"
-# With only the rootfs's libraries, and unpacked if the profile packed it.
+# With only the rootfs's libraries.
 chroot "$R" /usr/lib/netbsd4wsl/qemu-system-x86_64 --version > /dev/null ||
 	die "QEMU does not start in the rootfs"
 install -m 644 "$OUT/qemu/qboot.rom" "$OUT/kernel" "$OUT/guest.tar" "$R/usr/lib/netbsd4wsl/"

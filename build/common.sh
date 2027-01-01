@@ -35,11 +35,11 @@ QEMU_LIBS="glib libslirp libfdt zlib pcre2 libintl"
 # NetBSD homes to Windows, nc to relay WSLg's sockets to the guest, and
 # tzdata, without which WSL does not set the time zone for vmctl to pass on.
 ALPINE_PACKAGES="$QEMU_LIBS netcat-openbsd openssh-client-default openssh-keygen openssh-server sshfs tzdata"
-# Packages the build uses: QEMU's build dependencies and mold, Go, UPX, GNU
-# tar and the other archive tools, and git for the version. lock-apk.sh pins
-# both lists, with their dependencies, in build/apk-*.lock.
+# Packages the build uses: QEMU's build dependencies and mold, Go, GNU tar and
+# the other archive tools, and git for the version. lock-apk.sh pins both
+# lists, with their dependencies, in build/apk-*.lock.
 BUILD_PACKAGES="build-base meson ninja python3 pkgconf bash perl flex bison linux-headers
-glib-dev libslirp-dev attr-dev dtc-dev zlib-dev mold go upx tar gzip pigz zip qemu-img git $QEMU_LIBS"
+glib-dev libslirp-dev attr-dev dtc-dev zlib-dev mold go tar gzip pigz zip qemu-img git $QEMU_LIBS"
 
 # The launcher's source. Go checks its modules against go.sum.
 WSLDL_VERSION=26032000
@@ -53,8 +53,7 @@ log() { printf '==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 # fast builds quickly, with no optimisation and full debug info. release is
-# optimised for size and speed, stripped and packed with UPX. CI picks one
-# from the version.
+# optimised for size and speed, and stripped. CI picks one from the version.
 PROFILE=${PROFILE:-fast}
 case $PROFILE in
 fast | release) ;;

@@ -49,10 +49,6 @@ mkdir -p "$WORK/out/qemu"
 BIN=$WORK/out/qemu/qemu-system-x86_64
 install -m 755 qemu-system-x86_64 "$BIN"
 install -m 644 ../pc-bios/qboot.rom "$WORK/out/qemu/"
-# Before packing, which hides the libraries from ldd.
 ldd "$BIN"
-if [ "$PROFILE" = release ]; then
-	strip --strip-all "$BIN"
-	upx -q --best --lzma "$BIN" >/dev/null
-fi
+[ "$PROFILE" = fast ] || strip --strip-all "$BIN"
 log "built $WORK/out/qemu ($(du -sk "$WORK/out/qemu" | cut -f1) KiB)"

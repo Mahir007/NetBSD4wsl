@@ -344,8 +344,6 @@ jobs:
           $version = (tar -xzOf unpacked/rootfs.tar.gz usr/lib/netbsd4wsl/version).Trim()
           if ($version -ne $env:VERSION) { throw "rootfs says $version, expected $env:VERSION" }
           "rootfs version $version"
-          # A release build's NetBSD.exe is packed with UPX, so this runs the
-          # packed launcher.
           $out = (& .\unpacked\NetBSD.exe --version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0) { throw "NetBSD.exe --version failed: $out" }
           if (-not $out.StartsWith("NetBSD4wsl, version $env:VERSION ")) { throw "NetBSD.exe --version says '$out'" }
