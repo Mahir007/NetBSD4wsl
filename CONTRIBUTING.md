@@ -91,11 +91,12 @@ docker run --rm --device /dev/kvm --device /dev/fuse \
   netbsd4wsl /bin/sh /test/smoke.sh
 ```
 
-`vmctl` needs to mount to share the drives, sshfs needs `/dev/fuse` to
-mount NetBSD homes, and the test mounts a copy of `/proc/cpuinfo` without
-AVX2 over the real one. `/mnt/z` stands in for a Windows drive, and
-`/mnt/wslg` for the mounts NetBSD must not see. The `console` script needs a
-terminal, so the smoke test only checks that the console has a login prompt.
+`vmctl` mounts the drives it shares, and the test mounts a copy of
+`/proc/cpuinfo` without AVX2 over the real one. Both need `SYS_ADMIN` and no
+AppArmor profile. sshfs needs `/dev/fuse` to mount NetBSD homes. `/mnt/z`
+stands in for a Windows drive, and `/mnt/wslg` for the mounts NetBSD must not
+see. The `console` script needs a terminal, so the smoke test only checks that
+the console has a login prompt.
 
 The lint and the release notes' tests:
 
@@ -205,8 +206,9 @@ is in `/var/db/netbsd4wsl/keys/USER` in NetBSD, readable by the user and root,
 and is what `hostcall` calls into Alpine with. NetBSD generates it, and the
 Alpine sshd for the guest accepts its public half from
 `/var/lib/netbsd4wsl/guest-keys`. Private keys never leave the system that
-uses them. `adduser` sets up a user's keys. Each time NetBSD boots, the
-monitor sets up root's, and a NetBSD key for any user that has lost theirs.
+uses them. `adduser` sets up a user's keys, and puts back missing ones when
+it's run again for the same name. Each time NetBSD boots, the monitor sets up
+root's, and a NetBSD key for any user that has lost theirs.
 `hostcall`'s ssh control socket is in `/var/db/netbsd4wsl/ctl/USER`, where
 only the user can write.
 
@@ -390,8 +392,8 @@ build stops and says to run `lock-apk.sh`.
 
 `build/lock-pkgsrc.sh` does the same for `PKGSRC_PACKAGES`, from the
 `pkg_summary` of pkgsrc's binary packages for `NETBSD_VERSION`, and rewrites
-`build/pkgsrc.lock`. pkgsrc replaces the packages in that repository as it
-rebuilds them.
+`build/pkgsrc.lock`. It needs wget, gzip and awk. pkgsrc replaces the packages
+in that repository as it rebuilds them.
 
 `packages.yml` runs both on the 1st and 15th of each month. When the locks
 change, it commits them to the `package-locks` branch, runs CI on that
@@ -442,9 +444,10 @@ that build. A release is tagged `vX.Y.Z`, a pre-release `vX.Y.Z-alpha.N`,
 git tag -a v1.2.0 -m v1.2.0 -m "Summary"
 ```
 
-`build/release-notes.sh` writes the notes and sorts the commits by their
-Conventional Commits type. Commits from before 1.0.0 have no type and go
-under other changes, so 1.0.0 needs a summary.
+`build/release-notes.sh TAG REPO_URL SHA256_FILE...` writes the notes from the
+tag's message, the commits and the names in the `.sha256` files. It sorts the
+commits by their Conventional Commits type. Commits from before 1.0.0 have no
+type and go under other changes, so 1.0.0 needs a summary.
 
 QEMU is under the GPL, so a build with a version also has QEMU's source
 tarball in its artifact, which `build/qemu-source.sh` copies there, and the
