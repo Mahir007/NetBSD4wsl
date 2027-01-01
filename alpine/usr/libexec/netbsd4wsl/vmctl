@@ -1,6 +1,4 @@
 #!/bin/sh
-# Manages the NetBSD VM. A single root monitor, started from wsl.conf, owns the
-# VM's lifetime. Login shells only register a session file and wait for $READY.
 set -eu
 
 # shellcheck source=common
@@ -8,32 +6,28 @@ set -eu
 
 LIB=/usr/lib/netbsd4wsl
 HOST_KEY=$STATE/ssh_host_ed25519_key
-# What QEMU shares with the guest as /mnt: the Windows drives and nothing
-# else. The rest of Alpine's /mnt holds WSL's and WSLg's own mounts, among
-# them Alpine's root file system at /mnt/wslg/distro.
+# The guest's /mnt. Alpine's own isn't shared, because it also holds WSL's and
+# WSLg's mounts, among them Alpine's root file system at /mnt/wslg/distro.
 DRIVES=$STATE/drives
 
-# Half of WSL's memory.
 memory_mib() {
 	half=$(awk '/^MemTotal:/ { print int($2 / 2048) }' /proc/meminfo)
 	if [ -n "$MAX_MEMORY_MIB" ] && [ "$half" -gt "$MAX_MEMORY_MIB" ]; then echo "$MAX_MEMORY_MIB"; else echo "$half"; fi
 }
 
-# Half of WSL's swap.
 swap_mib() { awk '/^SwapTotal:/ { print int($2 / 2048) }' /proc/meminfo; }
 
-# Half of WSL's CPUs. Unmapping a page in NetBSD waits for every CPU to
-# answer, and with all of WSL's CPUs some are busy running QEMU and Alpine.
-# Disk writes then run about 3 times slower, and parallel builds slower too.
+# Unmapping a page in NetBSD waits for every CPU to answer, and with all of
+# WSL's CPUs some are busy running QEMU and Alpine. Disk writes then run about
+# 3 times slower, and parallel builds slower too.
 cpus() {
 	half=$(($(nproc) / 2))
 	[ "$half" -ge 1 ] || half=1
 	if [ -n "$MAX_CPUS" ] && [ "$half" -gt "$MAX_CPUS" ]; then echo "$MAX_CPUS"; else echo "$half"; fi
 }
 
-# Prints a TCP port from 22022 up that nothing listens on. All WSL
-# distributions share one network namespace, so another NetBSD distribution
-# may hold 22022.
+# All WSL distributions share one network namespace, so another NetBSD
+# distribution may hold 22022.
 free_port() {
 	port=22022
 	while awk -v p=":$(printf %04X "$port")" '
@@ -44,12 +38,10 @@ free_port() {
 	echo "$port"
 }
 
-# le16 N: prints N as two bytes, low byte first.
 # shellcheck disable=SC2059 # the format is the octal escapes
 le16() { printf "\\$(printf %03o $(($1 & 255)))\\$(printf %03o $(($1 >> 8)))"; }
 
-# Writes SMBIOS tables for QEMU's firmware to install. NetBSD shows them as
-# machdep.dmi.*, and fastfetch's Host line names WSL, as it does for Linux
+# The tables make fastfetch's Host line name WSL, as it does for Linux
 # distributions. The firmware adds its own BIOS table, fills in the table
 # address and fixes both checksums.
 write_smbios() {
@@ -88,9 +80,8 @@ write_smbios() {
 	} > "$RUN/smbios-anchor"
 }
 
-# share_drives: mounts each Windows drive, which WSL mounts at /mnt/LETTER,
-# at $DRIVES/LETTER, on a read-only tmpfs. Fails where mounting is not
-# allowed, as in a container without CAP_SYS_ADMIN.
+# Fails where mounting is not allowed, as in a container without
+# CAP_SYS_ADMIN.
 share_drives() {
 	unshare_drives
 	mkdir -p "$DRIVES"
@@ -110,7 +101,6 @@ unshare_drives() {
 }
 
 boot_vm() {
-	# Left by an upgrade that stopped partway.
 	if [ -f "$STATE/upgrading" ]; then
 		echo "netbsd4wsl: the upgrade to $(cat "$STATE/upgrading") did not finish. Run the upgrade again." >&2
 		return 1
@@ -164,8 +154,8 @@ boot_vm() {
 	net="$net,guestfwd=tcp:10.0.2.100:22-cmd:/usr/sbin/sshd -i -f $LIB/sshd_config"
 	net="$net,guestfwd=tcp:10.0.2.100:6000-cmd:/usr/bin/nc -N -U /tmp/.X11-unix/X0"
 	net="$net,guestfwd=tcp:10.0.2.100:4713-cmd:/usr/bin/nc -N -U /mnt/wslg/PulseServer"
-	# A new, empty swap disk, which the guest's init uses as ld1. Swapped-out
-	# pages need not outlive the boot, so QEMU ignores flushes to it.
+	# Swapped-out pages need not outlive the boot, so QEMU ignores flushes to
+	# this disk.
 	rm -f "$SWAP"
 	swap=
 	if [ "$(swap_mib)" -gt 0 ] && (umask 077 && truncate -s "$(swap_mib)M" "$SWAP"); then
@@ -208,9 +198,8 @@ boot_vm() {
 	done
 }
 
-# pin_host_key: writes $KNOWN_HOSTS from the line NetBSD's init prints on the
-# console before any user's program runs in the guest: this boot's id and the
-# host key. Only the first line with the id counts.
+# NetBSD's init prints the line before any user's program runs in the guest, so
+# only the first one with this boot's id counts.
 pin_host_key() {
 	[ ! -s "$KNOWN_HOSTS" ] || return 0
 	key=$(tr -d '\r' < "$RUN/console.log" |
@@ -223,9 +212,6 @@ pin_host_key() {
 	mv -f "$KNOWN_HOSTS.new" "$KNOWN_HOSTS"
 }
 
-# update_guest: installs this release's guest.tar in the guest, removes the
-# files the guest's last one had and this one lacks, and runs the new setup.
-# /var/db/netbsd4wsl/guest then holds the tar's hash.
 update_guest() {
 	echo "netbsd4wsl: updating NetBSD's files to this release's"
 	# shellcheck disable=SC2016 # expanded in the guest
@@ -246,8 +232,6 @@ update_guest() {
 		sync' < "$LIB/guest.tar"
 }
 
-# too_slow MESSAGE: 60 s after the boot, logs MESSAGE and makes logins fail
-# at once instead of waiting.
 too_slow() {
 	if [ ! -f "$FAILED" ] && [ $(($(date +%s) - booted)) -ge 60 ]; then
 		echo "netbsd4wsl: $1, see $RUN/console.log" >&2
@@ -255,14 +239,8 @@ too_slow() {
 	fi
 }
 
-# check_ready: marks the guest ready once its sshd answers with the host key
-# its console showed. A guest with another release's files gets this
-# release's first, and boots again so that everything runs the new ones.
-# After 60 s without an answer, logins fail at once. The monitor keeps
-# asking, so they work again when NetBSD is fixed on its console.
-#
-# Then each user gets a key in the guest for calling into Alpine. If only
-# that part fails, logins still work.
+# The monitor goes on calling this after $FAILED, so logins work again when
+# NetBSD is fixed on its console.
 check_ready() {
 	# init prints the key before sshd starts, but the console can lag.
 	if ! pin_host_key; then
@@ -277,6 +255,7 @@ check_ready() {
 	if [ "$guest_has" != "$GUEST_ID" ] && [ -z "$guest_tried" ]; then
 		guest_tried=1
 		if update_guest; then
+			# So that everything runs the new files.
 			stop_vm
 			boot_vm
 			booted=$(date +%s)
@@ -315,8 +294,6 @@ stop_vm() {
 	unshare_drives
 }
 
-# Mounts the NetBSD home of each user with a session over their Alpine home,
-# so Windows sees it at \\wsl.localhost\DISTRO\home\USER.
 mount_homes() {
 	for s in "$SESSIONS"/*; do
 		# A session can end at any moment, and a failed assignment would
@@ -351,13 +328,11 @@ prune_sessions() {
 	done
 }
 
-# should_stop IDLE_SECONDS: halt the guest now that no sessions are attached?
 # WSL kills the distro 15 s after its last session ends, and a halt takes
 # about 3 s. Halting first saves the next boot a journal replay.
 should_stop() { [ "$1" -ge "$IDLE_HALT_SECONDS" ]; }
 
-# Makes the user oobe created the distro's default. WSL stops the distro to
-# apply it, so this runs only after an idle halt.
+# WSL stops the distro to apply this, so it runs only after an idle halt.
 apply_default_user() {
 	[ -f "$STATE/default-user" ] || return 0
 	read -r name distro < "$STATE/default-user"
@@ -367,9 +342,9 @@ apply_default_user() {
 		echo "netbsd4wsl: could not make $name the default user" >&2
 }
 
-# windows_dirs PATH: prints PATH with only the folders that are on a Windows
-# drive. PATH comes from a session file, which any user can write, and
-# hostcall looks up every user's Windows programs in it, root's too.
+# Keeps only folders on Windows drives. PATH comes from a session file, which
+# any user can write, and hostcall looks up every user's Windows programs in it,
+# root's too.
 windows_dirs() {
 	# The newline ends the last folder, which read would drop without one.
 	printf '%s\n' "$1" | tr : '\n' | while read -r dir; do
@@ -379,11 +354,9 @@ windows_dirs() {
 	done | paste -sd : -
 }
 
-# link_windows_programs PATH: gives each .exe on the Windows PATH a script in
-# the directory the guest sees as /.wsl/bin, which runs the guest's winexec
-# with the script's name. They are hard links to one script: the guest's 9p
-# client cannot follow symlinks. A program named in capitals, such as
-# HOSTNAME.EXE, also gets its name in lower case, which Windows finds too.
+# Each program gets a hard link to one script, because the guest's 9p client
+# cannot follow symlinks. One named in capitals, such as HOSTNAME.EXE, also gets
+# its name in lower case, which Windows finds too.
 link_windows_programs() {
 	dirs=$(windows_dirs "$1")
 	new=$HOSTDIR/bin.new
@@ -407,8 +380,8 @@ link_windows_programs() {
 	mv "$new" "$HOSTDIR/bin"
 }
 
-# Relinks Windows programs once per distro start, to pick up new ones, and
-# again whenever a session brings a different Windows PATH.
+# $RUN/winpath is gone after a distro start, so the first session also picks up
+# new programs.
 refresh_windows_programs() {
 	# shellcheck disable=SC2012 # session files are named by pid
 	newest=$(ls -t "$SESSIONS" | head -n 1)

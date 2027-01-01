@@ -1,11 +1,8 @@
 #!/bin/sh
-# Runs as root for as long as the guest is up. Forwards TCP ports that guest
-# programs listen on to Windows localhost, resets the clock when it drifts, as
-# it does after Windows sleeps, and follows Windows' time zone.
 hostcall=/usr/libexec/netbsd4wsl/hostcall
 
 # Prints HOST:PORT for each listening port, HOST being where to reach it from
-# inside the guest. A port open on IPv4 and IPv6 is reached over IPv4.
+# inside the guest.
 listening() {
 	{ netstat -an -f inet; netstat -an -f inet6; } 2>/dev/null | awk '
 	function reach(port, host, rank) {
@@ -21,6 +18,7 @@ listening() {
 	END { for (p in to) print to[p] ":" p }' | sort | xargs
 }
 
+# The clock drifts while Windows sleeps.
 sync_clock() {
 	host=$($hostcall time) || return
 	drift=$((host - $(date +%s)))
@@ -29,7 +27,6 @@ sync_clock() {
 		logger -t netbsd4wsl "clock was ${drift}s off, reset from Windows"
 }
 
-# init sets the time zone at boot. This follows a change in Windows.
 sync_zone() {
 	zone=$($hostcall timezone) && /usr/libexec/netbsd4wsl/timezone "$zone"
 }

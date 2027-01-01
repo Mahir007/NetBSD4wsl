@@ -1,11 +1,6 @@
 #!/bin/sh
-# First-run setup: creates the default user. The login shell runs this on
-# root's first interactive login. `wsl --install --from-file` runs it through
-# /etc/wsl-distribution.conf instead.
-#
-# A name is required. WSL makes uid 1000 the default user once this exits
-# with 0, so exiting with 0 and no user would leave the distribution with a
-# default user that does not exist.
+# WSL makes uid 1000 the default user once this exits with 0, so it must not do
+# that before it has made a user.
 # shellcheck source=common
 . /usr/libexec/netbsd4wsl/common
 

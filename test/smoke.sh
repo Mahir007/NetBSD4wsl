@@ -1,17 +1,4 @@
 #!/bin/sh
-# Boots the release rootfs and checks NetBSD through the same paths WSL uses,
-# except the ones that need Windows. Runs inside the rootfs, imported as a
-# container with KVM, with the release's .wsl at /dist for the upgrade:
-#   docker import dist/NetBSD-VERSION.wsl netbsd4wsl
-#   docker run --rm --device /dev/kvm --device /dev/fuse \
-#     --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
-#     --tmpfs /mnt/z --tmpfs /mnt/wslg -v "$PWD/test:/test:ro" -v "$PWD/dist:/dist:ro" \
-#     netbsd4wsl /bin/sh /test/smoke.sh
-# vmctl needs CAP_SYS_ADMIN, and no AppArmor profile, to mount the Windows
-# drives where QEMU shares them, and so does this test to stand in for an
-# older CPU. sshfs needs /dev/fuse to mount NetBSD homes in Alpine. /mnt/z
-# stands in for a drive, /mnt/wslg for the WSLg mounts that the guest must
-# not see.
 set -u
 shell=/usr/libexec/netbsd4wsl/shell
 failed=0
@@ -26,7 +13,6 @@ check() {
 	fi
 }
 
-# eventually COMMAND: runs COMMAND until it prints something, for up to 10 s.
 eventually() {
 	_n=0
 	while [ "$_n" -lt 20 ]; do
@@ -37,8 +23,6 @@ eventually() {
 	done
 }
 
-# restart_monitor: starts the monitor, as WSL does when the distribution
-# starts, and waits until it lets logins through.
 restart_monitor() {
 	/usr/libexec/netbsd4wsl/vmctl boot
 	_n=0

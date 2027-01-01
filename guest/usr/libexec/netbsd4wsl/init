@@ -1,13 +1,5 @@
 #!/bin/sh
-# Mounts the shares from the Alpine layer, takes the host name and the time
-# zone from Windows, turns on swap and prints sshd's host key for the Alpine
-# layer. /.wsl
-# holds the users' public keys, the host name, the time zone and links to
-# Windows programs. /mnt holds the Windows drives.
-
-# mount_share DEVICE DIR: mounts a share with NetBSD4wsl's mount_9p, which
-# shows each file's owner, or with NetBSD's, which shows every file as
-# root's, if NetBSD4wsl's does not run.
+# NetBSD's own mount_9p shows every file as root's.
 mount_share() {
 	/usr/libexec/netbsd4wsl/mount_9p -cu "$1" "$2" && return
 	echo "netbsd4wsl: mounting $2 with NetBSD's mount_9p"
@@ -18,8 +10,8 @@ mount_share /dev/vio9p1 /mnt || echo "netbsd4wsl: could not mount /mnt"
 [ -s /.wsl/hostname ] && hostname "$(cat /.wsl/hostname)"
 [ -s /.wsl/timezone ] && /usr/libexec/netbsd4wsl/timezone "$(cat /.wsl/timezone)"
 
-# Swap on the empty disk the Alpine layer adds at each boot when WSL has
-# swap. A wedge of type swap needs no disklabel.
+# The Alpine layer adds ld1 when WSL has swap. A wedge of type swap needs no
+# disklabel.
 if sysctl -n hw.disknames | grep -qw ld1; then
 	blocks=$(dkctl ld1 getgeometry | awk '{ print $5 }')
 	wedge=$(dkctl ld1 addwedge swap 0 "$blocks" swap) && swapctl -a "/dev/${wedge%% *}" ||

@@ -1,4 +1,3 @@
-# Device set for the minimal QEMU build. See build/mkqemu.sh.
 CONFIG_MICROVM=y
 CONFIG_VIRTIO_BLK=y
 CONFIG_VIRTIO_NET=y

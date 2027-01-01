@@ -1,6 +1,4 @@
 #!/bin/sh
-# Tests build/release-notes.sh against a temporary repository:
-#   sh test/release-notes.sh
 set -u
 notes=$(cd "$(dirname "$0")/.." && pwd)/build/release-notes.sh
 repo=https://github.com/o/r
@@ -27,7 +25,6 @@ check() {
 	fi
 }
 
-# commit SUBJECT [BODY]: commits a change and prints its hash.
 commit() {
 	echo "$1" >> log.txt
 	git add -A
@@ -35,14 +32,11 @@ commit() {
 	git rev-parse HEAD
 }
 
-# link SHA: the link an entry ends with.
 link() {
 	# shellcheck disable=SC2016 # Markdown's backticks
 	printf '([`%s`](%s/commit/%s))' "$(printf %s "$1" | cut -c1-7)" "$repo" "$1"
 }
 
-# sha256 VERSION: writes the .sha256 files for VERSION's archives and prints
-# their paths.
 sha256() {
 	mkdir -p "dist-$1"
 	for f in "NetBSD-$1.zip" "NetBSD-$1.wsl"; do

@@ -1,7 +1,4 @@
 #!/bin/sh
-# Builds NetBSD.exe: the wsldl launcher, compiled from source with the NetBSD
-# icon. The released wsldl.exe has no icon, and Windows shows a program's
-# icon from its own resources.
 set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
@@ -14,8 +11,8 @@ fetch "https://github.com/yuk7/wsldl/archive/refs/tags/$WSLDL_VERSION.tar.gz" \
 rm -rf "$SRC"
 tar -xzf "$DL/wsldl-$WSLDL_VERSION.tar.gz" -C "$WORK"
 
-# Modules and Go's build cache go with the other downloads, which CI caches.
-# WORK can be inside this repository, whose git state is not wsldl's.
+# Go's caches go with the downloads, which CI caches. -buildvcs=false because
+# WORK can be inside this repository, whose commit isn't wsldl's.
 export GOTOOLCHAIN=local GOFLAGS="-trimpath -modcacherw -buildvcs=false" GOMODCACHE="$DL/gomod" GOCACHE="$DL/gocache"
 cd "$SRC/src"
 log "building $DISTRO_NAME.exe ($PROFILE)"
@@ -25,7 +22,6 @@ go run "github.com/josephspurrier/goversioninfo/cmd/goversioninfo@$GOVERSIONINFO
 	-description "$DISTRO_NAME" -original-name "$DISTRO_NAME.exe" \
 	-o resource.syso versioninfo.json
 
-# `NetBSD.exe --version` prints this project's version.
 v=github.com/yuk7/wsldl/version
 ldflags="-buildid= -X $v.project=NetBSD4wsl -X $v.version=$(build_version) -X $v.url=$PROJECT_URL"
 case $PROFILE in

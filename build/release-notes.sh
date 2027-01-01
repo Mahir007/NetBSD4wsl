@@ -1,19 +1,14 @@
 #!/bin/sh
-# release-notes.sh TAG REPO_URL [SHA256_FILE...]: prints the release notes for
-# TAG as Markdown. Run it in the repository, with TAG's message fetched. The
-# .sha256 files name the files the release ships.
 set -eu
 tag=$1
 repo=$2
 shift 2
 
-# One line per kind of file the release ships: a glob, its system, and its
-# link text, or - for the file's name. The download table's rows and links
-# follow this order.
+# A glob, its system, and its link text, or - for the file's name. The download
+# table follows this order.
 FILES='*.zip Windows -
 *.wsl Windows -'
 
-# row SYSTEM: the system's name in the download table.
 row() {
 	case $1 in
 	Windows) echo 'Windows 11 (x64)' ;;
@@ -28,7 +23,6 @@ trap 'rm -rf "$tmp"' EXIT
 tab=$(printf '\t')
 version=${tag#v}
 
-# emit TEXT: prints a part of the notes, a blank line after the one before.
 emit() {
 	[ -n "$1" ] || return 0
 	[ ! -f "$tmp/emitted" ] || echo
@@ -48,8 +42,7 @@ if [ "$(git cat-file -t "refs/tags/$tag")" = tag ]; then
 		sed '/^-----BEGIN [A-Z ]*SIGNATURE-----$/,$d' | sed '1d' | sed '/./,$!d')"
 fi
 
-# The files, one per line: the index of their kind in FILES, system, link
-# text and name, sorted in the table's order.
+# Each line gets its index in FILES, its system, its link text and its name.
 for f in "$@"; do
 	tr -d '\r' < "$f" | sed 's/^[0-9a-fA-F]\{64\} [ *]//'
 done > "$tmp/names"
@@ -99,8 +92,6 @@ $table
 $install"
 fi
 
-# A pre-release lists the commits since the previous tag, a final release
-# those since the previous final release.
 case $version in
 *-*) prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$tag^" 2>/dev/null || true) ;;
 *) prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude 'v*-*' "$tag^" 2>/dev/null || true) ;;
@@ -132,8 +123,7 @@ function entry(i, scope, text) {
 	return "- " (scope != "" ? "**" scope ":** " : "") toupper(substr(text, 1, 1)) substr(text, 2) link(i) "\n"
 }
 
-# breaking(body): the text of the BREAKING CHANGE footer in body, which ends
-# at the next footer.
+# A footer ends where the next one starts.
 function breaking(body,    lines, m, k, on, text) {
 	m = split(body, lines, "\n")
 	for (k = 1; k <= m; k++) {
@@ -165,8 +155,8 @@ function breaking(body,    lines, m, k, on, text) {
 }
 
 END {
-	# A revert and the commit it reverts both drop out. Newest first, so a
-	# revert of a revert takes the revert out and leaves the original in.
+	# Newest first, so a revert of a revert takes the revert out and leaves the
+	# original in.
 	for (i = n; i >= 1; i--) {
 		if (dropped[i] || !match(bodies[i], /This reverts commit [0-9a-f]+/))
 			continue

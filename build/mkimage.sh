@@ -1,10 +1,6 @@
 #!/bin/sh
-# Builds the NetBSD root disk, root.qcow2, and the kernel and guest.tar that go
-# with it, in $WORK/out. Linux cannot write FFS, so the official live image
-# runs as a builder VM and provisions a blank disk.
-#
-# CI caches the result under a key from build/cache-keys.sh, which lists the
-# files and settings it is made from.
+# CI reuses the result until something build/cache-keys.sh lists changes, so
+# add new inputs there.
 set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
@@ -44,9 +40,8 @@ done < "$ROOT/build/pkgsrc.lock"
 
 cp "$ROOT/build/provision.sh" "$SHARE/"
 
-# NetBSD's mount_9p shows every file as root's: it ignores the numeric owner
-# QEMU sends. provision.sh builds it with the patch that uses the owner,
-# against the sets it installs, and the build goes into guest.tar.
+# NetBSD's mount_9p ignores the numeric owner QEMU sends, and shows every file
+# as root's.
 log "fetching mount_9p's source"
 mkdir -p "$SHARE/mount_9p"
 while read -r hash file; do
@@ -88,8 +83,7 @@ log "booting builder VM"
 QEMU=$!
 trap 'kill $QEMU $READER 2>/dev/null || true' EXIT
 
-# vm_die MESSAGE: shows the end of the builder VM's console, where CI's log
-# shows it too, and stops.
+# CI's log shows nothing else of the builder VM's console.
 vm_die() {
 	tr -d '\r' < "$VM/builder.log" | tail -n 40 | sed 's/^/  /' >&2
 	die "$1; see $VM/builder.log"
@@ -113,9 +107,9 @@ send root
 waitfor '^netbsd# *$' 30
 log "provisioning (see $VM/builder.log)"
 send 'mkdir -p /tmp/h && mount_9p -cu /dev/vio9p0 /tmp/h'
-# provision STAGE SECONDS: runs provision.sh STAGE in the builder VM. The
-# quotes keep the command line, which the console echoes, from matching.
+# provision STAGE SECONDS
 provision() {
+	# The quotes keep the command line, which the console echoes, from matching.
 	send "sh /tmp/h/provision.sh $1; echo $1-\"\"done=\$?"
 	waitfor "$1-done=" "$2"
 	tr -d '\r' < "$VM/builder.log" | grep -q "$1-done=0" || vm_die "provisioning failed"
@@ -123,10 +117,6 @@ provision() {
 provision sets 1200
 [ -f "$SHARE/out/mount_9p" ] || vm_die "provision.sh built no mount_9p"
 
-# guest/ with its modes, and the mount_9p just built. provision.sh installs
-# it, and mkdist.sh puts the same file in the Alpine layer, which installs it
-# in the guest after an upgrade. Its hash tells the guest's copy from another
-# release's.
 G=$WORK/guest
 rm -rf "$G"
 cp -R "$ROOT/guest" "$G"
@@ -143,8 +133,6 @@ provision guest 600
 kill "$QEMU" 2>/dev/null || true
 wait "$QEMU" 2>/dev/null || true
 cp "$NETBSD_DL/netbsd-MICROVM" "$WORK/out/kernel"
-# A qcow2 file holds only the blocks in use, so the 64 GB disk ships as about
-# 1 GB, and QEMU boots it as it is.
 log "converting the disk to qcow2"
 qemu-img convert -O qcow2 "$IMG" "$WORK/out/root.qcow2"
 log "built $WORK/out/root.qcow2 ($(du -m "$WORK/out/root.qcow2" | cut -f1) MiB, $IMAGE_SIZE for NetBSD)"

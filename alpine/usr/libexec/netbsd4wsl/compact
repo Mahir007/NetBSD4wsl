@@ -1,11 +1,7 @@
 #!/bin/sh
-# compact: gives the space of files deleted in NetBSD back to the disk file.
-# Run as root in the Alpine layer.
-#
 # NetBSD ignores discard on its journaled root file system, so the disk file
-# keeps every block NetBSD has ever written. This fills NetBSD's free space
-# with a file of zeros and deletes it. QEMU turns zeros into holes in the
-# disk file.
+# keeps every block NetBSD has ever written. QEMU turns zeros into holes in
+# the file, so this fills NetBSD's free space with them.
 # shellcheck source=common
 . /usr/libexec/netbsd4wsl/common
 

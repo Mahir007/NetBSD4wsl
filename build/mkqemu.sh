@@ -1,9 +1,6 @@
 #!/bin/sh
-# Builds a QEMU that can only run a KVM microvm with the devices this project
-# uses. Run on Alpine, so the binary links against the libraries in the rootfs.
-#
-# CI caches the result under a key from build/cache-keys.sh, which lists the
-# files and settings it is made from.
+# CI reuses the result until something build/cache-keys.sh lists changes, so
+# add new inputs there.
 set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"

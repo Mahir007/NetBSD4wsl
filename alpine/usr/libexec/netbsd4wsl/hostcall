@@ -1,14 +1,8 @@
 #!/bin/sh
-# Runs a request from the guest, as the same user. The guest's hostcall sends
-# "DIR REQUEST [ARG...]", each word single-quoted, over ssh. Requests:
-#   exec PROGRAM [ARG...]   run a Windows program in DIR
-#   wslpath [ARG...]        translate a path, as wslpath(1) in DIR
-#   ports [HOST:PORT...]    forward these guest TCP ports (root only)
-#   time                    print the time in seconds since the epoch
-#   timezone                print the time zone WSL took from Windows
 # shellcheck source=common
 . /usr/libexec/netbsd4wsl/common
 
+# DIR REQUEST [ARG...], each of which the guest's hostcall put in single quotes.
 eval "set -- ${SSH_ORIGINAL_COMMAND:-}"
 [ $# -ge 2 ] || { echo "hostcall: no request" >&2; exit 2; }
 dir=$1
@@ -26,8 +20,6 @@ enter_dir() {
 	cd "$HOME" 2>/dev/null || cd /
 }
 
-# forward OPTION...: sends a control command to the ssh connection that
-# carries forwarded ports.
 forward() { ssh_guest root -S "$FORWARD_CTL" "$@" netbsd; }
 
 case $request in
@@ -50,17 +42,14 @@ exec)
 	;;
 wslpath)
 	enter_dir
-	# While the guest runs, vmctl mounts each Windows drive a second time,
-	# under $STATE/drives, and wslpath names that mount. The guest has the
-	# drives at /mnt, as Alpine does.
+	# While the guest runs, wslpath names the second mount that vmctl makes of
+	# each Windows drive.
 	out=$(wslpath "$@") || exit
 	printf '%s\n' "$out" | sed "s|^$STATE/drives/|/mnt/|"
 	;;
 ports)
-	# Each HOST:PORT is where a guest program listens, as seen from inside the
-	# guest. The forwards go over ssh, so the guest's sshd opens each
-	# connection from inside the guest and reaches programs that listen only
-	# on its localhost. QEMU's own forwarding cannot.
+	# Over ssh, because QEMU's own forwarding can't reach programs that listen
+	# only on the guest's localhost.
 	[ "$(id -u)" = 0 ] || { echo "hostcall: ports is for root" >&2; exit 1; }
 	if ! forward -O check 2>/dev/null; then
 		rm -f "$RUN/ports" "$FORWARD_CTL"

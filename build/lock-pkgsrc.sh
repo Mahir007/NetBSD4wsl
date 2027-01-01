@@ -1,8 +1,4 @@
 #!/bin/sh
-# Pins the packages from pkgsrc that the image gets: PKGSRC_PACKAGES and the
-# packages they depend on, from pkgsrc's binary packages for NETBSD_VERSION.
-# Writes each, with its SHA-256, to build/pkgsrc.lock. Run it to take
-# pkgsrc's new builds. It needs wget, gzip and awk, as on Alpine.
 set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
@@ -12,9 +8,9 @@ rm -rf "$L"
 mkdir -p "$L"
 wget -q -O "$L/pkg_summary.gz" "$PKGSRC_URL/All/pkg_summary.gz"
 
-# Lists the file of each package needed. A dependency is a pattern such as
-# "sqlite3>=3.51.1". This takes the one package with that name, and pkg_add
-# checks the version when provision.sh installs it.
+# A dependency is a pattern such as "sqlite3>=3.51.1". This takes the one
+# package with that name, and pkg_add checks the version when provision.sh
+# installs it.
 gzip -dc "$L/pkg_summary.gz" | awk -v want="$PKGSRC_PACKAGES" '
 	# name("sqlite3-3.53.4") and name("sqlite3>=3.51.1") are both "sqlite3".
 	function name(s) {

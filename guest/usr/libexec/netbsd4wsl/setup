@@ -1,15 +1,10 @@
 #!/bin/sh
-# Writes NetBSD4wsl's settings into NetBSD's configuration files. The image
-# build runs this, and so does the first boot after an upgrade. Each file gets
-# the settings between two marks, which a later run replaces, so the rest of
-# the file stays as the user left it.
 set -eu
 
 MARK_BEGIN="# Begin NetBSD4wsl's settings. An upgrade replaces the lines up to the end mark."
 MARK_END="# End NetBSD4wsl's settings."
 
-# block FILE first|last: replaces the lines between FILE's marks with stdin,
-# or adds them at the start or the end of FILE.
+# block FILE first|last < SETTINGS
 block() {
 	[ -f "$1" ] || : > "$1"
 	new=$1.netbsd4wsl
@@ -103,5 +98,4 @@ block /etc/pkg_install.conf last <<EOF
 PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -d . -f 1,2 | cut -d _ -f 1)/All
 EOF
 
-# Mount points for /etc/fstab and for the shares init mounts.
 mkdir -p /kern /proc /mnt /.wsl

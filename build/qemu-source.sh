@@ -1,8 +1,6 @@
 #!/bin/sh
-# Copies the QEMU source that mkqemu.sh builds from, as QEMU publishes it, to
-# $WORK/out/dist. QEMU is under the GPL, so a published release carries the
-# source of the QEMU in it. The patch and the build options are in this
-# repository, which GitHub attaches to each release.
+# QEMU is under the GPL, so a published release carries its source. The patch
+# and the build options are in the source code GitHub attaches to the release.
 set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"

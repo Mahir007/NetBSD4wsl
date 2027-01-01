@@ -1,9 +1,4 @@
 #!/bin/sh
-# adduser NAME: gives NAME an account in Alpine and in NetBSD with the same
-# uid, and the keys that connect them: one in Alpine for logging in to
-# NetBSD, and one in NetBSD for calling into Alpine. Runs as root.
-# An existing NetBSD account keeps its uid. A new one joins wheel, so su works.
-# Running it again for the same NAME repairs missing keys.
 set -eu
 # shellcheck source=common
 . /usr/libexec/netbsd4wsl/common

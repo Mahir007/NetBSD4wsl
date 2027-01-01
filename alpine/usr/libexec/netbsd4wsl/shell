@@ -1,8 +1,4 @@
 #!/bin/sh
-# Login shell of WSL users in the Alpine layer. WSL runs this for `NetBSD.exe`
-# and `wsl -d NetBSD <command>`, and it hands the session to the guest.
-# `wsl -d NetBSD -e /bin/sh` bypasses it and reaches Alpine.
-
 # shellcheck source=common
 . /usr/libexec/netbsd4wsl/common
 
@@ -39,7 +35,6 @@ if [ ! -r "$KEYS/$user" ]; then
 	exit 1
 fi
 
-# Variables WSLENV shares with Linux, plus ones that describe the terminal.
 env=
 for name in $(printf %s "${WSLENV:-}" | tr : '\n' | sed 's|/.*||') \
 	WSLENV WSL_DISTRO_NAME WT_SESSION WT_PROFILE_ID COLORTERM TERM_PROGRAM TERM_PROGRAM_VERSION; do

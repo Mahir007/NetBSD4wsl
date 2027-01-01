@@ -1,12 +1,4 @@
 #!/bin/sh
-# Assembles the release: Alpine's minirootfs with the packages the VM needs,
-# the QEMU from mkqemu.sh, the kernel and disk from mkimage.sh, and the
-# overlay in alpine/. Writes NetBSD-VERSION.zip, holding the launcher from
-# mklauncher.sh and rootfs.tar.gz, and NetBSD-VERSION.wsl, the same rootfs
-# for `wsl --install --from-file`.
-#
-# VERSION defaults to 0.0.0-dev+COMMIT, and SOURCE_DATE_EPOCH, the time the
-# files get, to the commit's time.
 set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
@@ -35,10 +27,10 @@ printf '%s\n' $world $ALPINE_PACKAGES | LC_ALL=C sort -u > "$R/etc/apk/world"
 cp -R "$ROOT/alpine/." "$R/"
 chmod 755 "$R"/usr/libexec/netbsd4wsl/*
 printf '%s\n' "$VERSION" > "$R/usr/lib/netbsd4wsl/version"
-# The kernel's. The upgrade command says when it changes, since NetBSD's
-# programs on its disk stay at the old version.
+# The upgrade command says when this changes, since NetBSD's programs on its
+# disk stay at the old version.
 printf '%s\n' "$NETBSD_VERSION" > "$R/usr/lib/netbsd4wsl/netbsd-version"
-# Users log in to NetBSD. root does too; `wsl -e /bin/sh` reaches Alpine.
+# root logs in to NetBSD too. `wsl -e /bin/sh` reaches Alpine.
 sed -i 's|^\(root:[^:]*:0:0:[^:]*:[^:]*\):.*|\1:/usr/libexec/netbsd4wsl/shell|' "$R/etc/passwd"
 echo /usr/libexec/netbsd4wsl/shell >> "$R/etc/shells"
 
@@ -50,14 +42,14 @@ install -m 644 "$OUT/qemu/qboot.rom" "$OUT/kernel" "$OUT/guest.tar" "$R/usr/lib/
 for d in host host/keys keys guest-keys drives; do
 	install -d -m 755 "$R/var/lib/netbsd4wsl/$d"
 done
-# The guest keeps its users' keys on it.
+# The guest's keys are on it.
 install -m 600 "$OUT/root.qcow2" "$R/var/lib/netbsd4wsl/"
-# Each symlink and its target, which an upgrade makes itself.
+# An upgrade makes the symlinks itself, from this list.
 (cd "$R" && find . -type l | sed 's|^\./||' | LC_ALL=C sort |
 	while IFS= read -r l; do printf '%s\t%s\n' "$l" "$(readlink "$l")"; done) > "$WORK/links"
 mv "$WORK/links" "$R/usr/lib/netbsd4wsl/links"
-# Everything but directories. An upgrade removes the files that the old
-# release's list has and the new one's lacks.
+# An upgrade removes the files that the old release's list has and the new
+# one's lacks.
 (cd "$R" && find . ! -type d | sed 's|^\./||' | LC_ALL=C sort) > "$WORK/files"
 mv "$WORK/files" "$R/usr/lib/netbsd4wsl/files"
 

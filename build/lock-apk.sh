@@ -1,16 +1,10 @@
 #!/bin/sh
-# Pins the Alpine packages the build installs. Installs ALPINE_PACKAGES, and
-# BUILD_PACKAGES, each on its own copy of the minirootfs after `apk upgrade`,
-# and writes every package that ends up installed, with its SHA-256, to
-# build/apk-rootfs.lock and build/apk-build.lock. The build container starts
-# from the same minirootfs. Run it on Alpine to take Alpine's updates.
 set -eu
 # shellcheck source=common.sh
 . "$(dirname "$(readlink -f "$0")")/common.sh"
 
 fetch_minirootfs
 
-# lock NAME PACKAGE...: writes build/apk-NAME.lock.
 lock() {
 	name=$1
 	shift

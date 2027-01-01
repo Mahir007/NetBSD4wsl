@@ -4,8 +4,6 @@ on:
   push:
     branches: ['**']
     paths-ignore: ['**.md', LICENSE]
-  # A version such as 1.0.0-rc.1 builds with the release profile, as its tag
-  # would, so a release build can be tried before tagging.
   workflow_dispatch:
     inputs:
       version:
@@ -32,9 +30,8 @@ permissions:
   contents: read
 
 env:
-  # The minirootfs of ALPINE_VERSION in build/common.sh, which
-  # build/lock-apk.sh resolves the build's packages on. packages.yml runs
-  # lock-apk.sh in the same image.
+  # The same release as ALPINE_VERSION in build/common.sh, and the same image as
+  # in packages.yml.
   BUILD_IMAGE: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 jobs:
@@ -83,8 +80,6 @@ jobs:
           INPUT: ${{ inputs.version }}
         run: |
           SHA=$(git rev-parse HEAD)
-          # Development, alpha and beta builds use the fast profile, release
-          # candidates and releases the release profile.
           case $INPUT in
           '') version=0.0.0-dev+${SHA::7} profile=fast ;;
           *-alpha.* | *-beta.*) version=$INPUT+${SHA::7} profile=fast ;;
@@ -108,10 +103,6 @@ jobs:
             sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # The caches hold downloads checked against pinned hashes, and what the
-      # build makes from them. build/cache-keys.sh says what each key covers.
-      # A cache this build doesn't need is only looked up, which keeps GitHub
-      # from removing it after a week unused.
       - name: Restore downloads
         id: dl
         uses: actions/cache/restore@v6
@@ -125,7 +116,9 @@ jobs:
         with:
           path: work/out/qemu
           key: ${{ steps.keys.outputs.qemu }}
-      # To build QEMU, and to publish with a build that has a version.
+      # A cache this build doesn't need is only looked up, which keeps GitHub
+      # from removing it after a week unused. A build with a version needs this
+      # one to publish it.
       - name: Restore QEMU's source
         id: qemu_src
         uses: actions/cache/restore@v6
@@ -142,7 +135,6 @@ jobs:
             work/out/guest.tar
             work/out/kernel
           key: ${{ steps.keys.outputs.image }}
-      # To build the disk.
       - name: Restore NetBSD's files
         id: netbsd
         uses: actions/cache/restore@v6
@@ -169,9 +161,7 @@ jobs:
               sh build/mklauncher.sh
               sh build/mkdist.sh'
           sudo chown -R "$(id -u):$(id -g)" work
-      # QEMU is under the GPL, so a build that can be published carries its
-      # source, and release.yml publishes it with the archives. Development
-      # builds are never published.
+      # For release.yml to publish with the archives.
       - name: QEMU's source
         if: inputs.version != ''
         env:
@@ -246,7 +236,7 @@ jobs:
 
   # Tags restore only main's caches, and main builds with the fast profile.
   # This keeps QEMU's release build cached for release candidates and
-  # releases. It runs beside the build, so CI takes no longer.
+  # releases.
   qemu-release:
     if: github.ref == 'refs/heads/main' && inputs.version == ''
     runs-on: ubuntu-latest
@@ -312,7 +302,7 @@ jobs:
         with:
           name: release-windows
           path: dist
-      # test/smoke.sh says what the options are for.
+      # CONTRIBUTING.md says what the options are for.
       - name: Smoke test
         run: |
           docker import dist/*.wsl netbsd4wsl
