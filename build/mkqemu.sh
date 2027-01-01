@@ -42,6 +42,10 @@ cd "$SRC/out"
 	--disable-guest-agent --enable-trace-backends=nop \
 	--extra-cflags="-march=x86-64-$CPU_LEVEL -ffile-prefix-map=$SRC=." "$@"
 
+awk -v flag="-march=x86-64-$CPU_LEVEL " '
+	/"command":/ { n++; if (!index($0, flag)) bad = 1 }
+	END { exit bad || !n }' compile_commands.json || die "QEMU isn't set to build for x86-64-$CPU_LEVEL"
+
 log "compiling"
 ninja qemu-system-x86_64
 

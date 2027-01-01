@@ -59,7 +59,8 @@ case $PROFILE in
 fast | release) ;;
 *) die "PROFILE is $PROFILE, not fast or release" ;;
 esac
-# Both profiles build for x86-64-v3 CPUs, which have AVX2.
+# Both profiles build for x86-64-v3 CPUs, which have AVX2. CI's CPUs are newer
+# and would run a build that lost this setting, so the scripts check for it.
 CPU_LEVEL=v3
 
 ROOT=$(dirname "$(dirname "$(readlink -f "$0")")")

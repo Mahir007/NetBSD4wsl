@@ -38,4 +38,5 @@ esac
 EXE=$WORK/out/$DISTRO_NAME.exe
 mkdir -p "$WORK/out"
 GOOS=windows GOARCH=amd64 GOAMD64=$CPU_LEVEL CGO_ENABLED=0 go build "$@" -ldflags "$ldflags" -o "$EXE"
+go version -m "$EXE" | grep -q "GOAMD64=$CPU_LEVEL$" || die "$DISTRO_NAME.exe isn't built for x86-64-$CPU_LEVEL"
 log "built $EXE ($(du -k "$EXE" | cut -f1) KiB)"
